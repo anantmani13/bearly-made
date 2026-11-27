@@ -141,23 +141,42 @@ with tabs[0]:
                 raw_ans = rag_engine.answer_query(user_query, role=user_role)
                 verification = verifier.verify_response(raw_ans["answer"], raw_ans["cited_email_ids"])
 
-            st.markdown("### Answer")
+            st.markdown("### Verified Institutional Response")
             if verification["verified"]:
-                st.success(verification["verified_text"])
+                # Display clean, user-friendly answer with readable badges
+                friendly_text = raw_ans.get("friendly_answer", verification["verified_text"])
+                st.success(friendly_text)
+
                 col1, col2 = st.columns([1, 3])
                 with col1:
-                    st.metric("Grounded Confidence", f"{verification['confidence'] * 100:.1f}%")
+                    st.metric("Grounding Confidence", f"{verification['confidence'] * 100:.1f}%")
                 with col2:
-                    if raw_ans["cited_email_ids"]:
-                        cites_html = " ".join(f"<span class='citation-tag'>[{eid}]</span>" for eid in raw_ans["cited_email_ids"])
-                        st.markdown(f"**Cited Source Messages:** {cites_html}", unsafe_allow_html=True)
+                    st.markdown("**Official Source Attribution:**")
+                    cards = raw_ans.get("citation_cards", [])
+                    if cards:
+                        badge_html = " ".join(f"<span class='citation-tag'>📄 {c['label']}</span>" for c in cards)
+                        st.markdown(badge_html, unsafe_allow_html=True)
+
+                # Render Human-Friendly Source Detail Cards
+                st.markdown("#### 📑 Verified Evidence Documents")
+                cards = raw_ans.get("citation_cards", [])
+                for c in cards:
+                    with st.expander(f"📄 {c['label']} — {c['subject']}", expanded=True):
+                        c1, c2 = st.columns(2)
+                        with c1:
+                            st.markdown(f"**From / Role:** `{c['sender']}` ({c['role']})")
+                            st.markdown(f"**Date:** `{c['date']}`")
+                        with c2:
+                            st.markdown(f"**Internal ID:** `{c['email_id']}`")
+                            if c['attachments']:
+                                st.markdown(f"📎 **Attached Document:** `{c['attachments']}`")
             else:
                 st.error("Not found in the emails (Ungrounded assertion rejected).")
 
             # Supporting Sources Drawer
-            with st.expander("🔍 View Supporting Evidence Chunks & Exact Highlighted Sentences", expanded=True):
+            with st.expander("🔍 Inspect Full Conversation & Attachment Chunks"):
                 for src in raw_ans.get("sources", []):
-                    st.markdown(f"**[{src['doc_id']}]** *(Security Level: `{src['security_level']}`, Score: `{src['score']:.4f}`)*")
+                    st.markdown(f"**Source: {src['subject']}** *(Access Level: `{src['security_level']}`)*")
                     st.info(src["raw_body"])
                     st.markdown("---")
 
@@ -189,7 +208,8 @@ with tabs[1]:
             with col3:
                 st.markdown(f"**Effective Date:** {d['effective_date']}")
 
-            st.markdown(f"**Supporting Emails:** `{d['source_email_ids']}`")
+            cited_badges = [rag_engine.get_citation_metadata(eid.strip())["label"] for eid in d["source_email_ids"].split(";") if eid.strip()]
+            st.markdown("**Supporting Evidence:** " + " • ".join(f"`{b}`" for b in cited_badges))
             st.caption(f"**Evidence Sentence:** \"{d['source_sentences']}\"")
             st.markdown("---")
     else:
@@ -213,7 +233,8 @@ with tabs[2]:
                 st.markdown(f"**Deadline:** {deadline_str}")
             with col4:
                 status_color = "🟢" if act['status'] == "COMPLETED" else "🟡"
-                st.markdown(f"{status_color} `{act['status']}` (Source: `{act['source_email_id']}`)")
+                meta_act = rag_engine.get_citation_metadata(act['source_email_id'])
+                st.markdown(f"{status_color} `{act['status']}`\n\n📄 *{meta_act['label']}*")
             st.markdown("---")
 
     # Bonus: Draft follow-up email
@@ -246,14 +267,21 @@ with tabs[3]:
     cur.execute("SELECT * FROM emails ORDER BY timestamp ASC")
     all_emails = cur.fetchall()
 
-    for em in all_emails[:12]:
+    for em in all_emails[:15]:
         is_root = em["is_root"]
-        root_badge = "🌳 **ROOT MESSAGE**" if is_root else f"↳ Reply to `{em['in_reply_to']}`"
-        with st.expander(f"[{em['email_id']}] {em['subject']} — {em['sender']} ({root_badge})"):
-            st.markdown(f"**Timestamp:** `{em['timestamp']}` | **Security Level:** `{em['security_level']}`")
-            st.markdown(f"**Root OHE Feature Vector:** `{em['root_encoding_ohe']}`")
-            st.markdown(f"**Cleaned Body:**")
-            st.write(em["cleaned_body"])
+        root_badge = "🌳 Root Email" if is_root else "↳ Reply"
+        meta = rag_engine.get_citation_metadata(em["email_id"])
+        
+        with st.expander(f"📄 {meta['role']} — {em['subject']} ({meta['date']}) [{root_badge}]"):
+            c1, c2 = st.columns(2)
+            with c1:
+                st.markdown(f"**From:** `{em['sender']}`")
+                st.markdown(f"**Security Level:** `{em['security_level']}`")
+            with c2:
+                st.markdown(f"**Internal ID:** `{em['email_id']}`")
+                st.markdown(f"**Root OHE Vector:** `{em['root_encoding_ohe']}`")
+            st.markdown(f"**Cleaned Email Body:**")
+            st.info(em["cleaned_body"])
             if em["attachments"]:
                 st.markdown(f"📎 **Attached Documents:** `{em['attachments']}`")
 
@@ -287,5 +315,25 @@ with tabs[4]:
             st.caption("The BiGRU with dense embeddings successfully generalizes across unseen conversation threads.")
         except Exception:
             st.write("Baseline data loading...")
+
+    st.markdown("---")
+    st.subheader("🛠️ Data Acquisition & Anti-Overfitting Engine")
+    st.markdown("""
+    **Is Data Acquisition the right solution to terminate overfitting?**
+    **Yes!** With only 119 sentences across 10 threads, deep learning sequence models face extreme sample sparsity. 
+    Expanding the dataset to 100+ institutional threads (procurement, laboratory repairs, timetables, and student affairs) 
+    provides sufficient variance for the BiGRU and Thread GRU to generalize across diverse conversational structures.
+    """)
+
+    if st.button("Generate Synthetic Augmented Threads (Preview)"):
+        from src.data_generator import generate_augmented_threads
+        preview_threads = generate_augmented_threads(start_idx=11, count=3)
+        st.success(f"Generated {len(preview_threads)} new synthetic institutional threads!")
+        for pt in preview_threads:
+            with st.expander(f"📁 {pt['thread_id']}: {pt['subject']} ({pt['topic']})"):
+                for em in pt["emails"]:
+                    st.markdown(f"**{em['sender']}** ({em['timestamp'][:10]}) — *Tag: `{em['tag']}`*")
+                    st.write(em["body"])
+                    st.markdown("---")
 
 conn.close()

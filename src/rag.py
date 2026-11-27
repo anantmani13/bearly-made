@@ -71,7 +71,78 @@ class AgenticRAG:
         date_str = as_of_date or "2099-12-31"
         return self.kg.query_as_of(entity_id, as_of_date=date_str)
 
-    # --- Router & Grounded Generation ---
+    def get_citation_metadata(self, email_id: str) -> Dict[str, str]:
+        """Maps machine email_id to human-readable institutional title, sender, and formatted date."""
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("SELECT sender, subject, timestamp, security_level, attachments FROM emails WHERE email_id = ?", (email_id,))
+        row = cur.fetchone()
+        conn.close()
+
+        if not row:
+            return {"label": email_id, "sender": "Unknown", "date": "", "role": "Institutional", "attachments": ""}
+
+        # Format date e.g. "8 Sep 2026"
+        ts = row["timestamp"]
+        try:
+            from datetime import datetime
+            dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+            date_str = dt.strftime("%d %b %Y")
+        except Exception:
+            date_str = ts[:10]
+
+        sender = row["sender"]
+        # Human-friendly role inference
+        lower_sender = sender.lower()
+        if "dean.admin" in lower_sender:
+            role = "Dean (Administration)"
+        elif "dean.students" in lower_sender:
+            role = "Dean (Student Affairs)"
+        elif "dean.research" in lower_sender or "research.dean" in lower_sender:
+            role = "Dean (Research)"
+        elif "registrar" in lower_sender:
+            role = "Registrar"
+        elif "hod" in lower_sender:
+            role = "Head of Department"
+        elif "purchase" in lower_sender:
+            role = "Purchase Section"
+        elif "accounts" in lower_sender:
+            role = "Accounts Office"
+        elif "exam" in lower_sender:
+            role = "Examination Cell"
+        elif "network" in lower_sender or "it" in lower_sender:
+            role = "IT Network Team"
+        elif "admin.officer" in lower_sender:
+            role = "Administrative Officer"
+        elif "workshop" in lower_sender:
+            role = "Workshop Superintendent"
+        elif "faculty" in lower_sender:
+            role = "Faculty Member"
+        elif "student" in lower_sender:
+            role = "Student Affairs"
+        else:
+            role = sender.split("@")[0].replace(".", " ").title()
+
+        label = f"{role} • {date_str}"
+        return {
+            "email_id": email_id,
+            "label": label,
+            "role": role,
+            "sender": sender,
+            "date": date_str,
+            "subject": row["subject"],
+            "attachments": row["attachments"] or ""
+        }
+
+    def format_user_friendly_answer(self, raw_answer: str, cited_email_ids: List[str]) -> str:
+        """Replaces machine-like [E005] bracketed tokens with human-readable badges."""
+        friendly = raw_answer
+        for eid in cited_email_ids:
+            meta = self.get_citation_metadata(eid)
+            badge_text = f"[{meta['label']}]"
+            friendly = friendly.replace(f"[{eid}]", f" **{badge_text}** ")
+        # Clean extra spaces
+        return re.sub(r"\s+", " ", friendly).strip()
 
     def route_query(self, query: str) -> Dict[str, Any]:
         """Classifies intent and invokes appropriate tools."""
@@ -177,11 +248,15 @@ class AgenticRAG:
 
         # Clean duplicates in cited_email_ids
         unique_cited = list(dict.fromkeys(cited_email_ids))
+        friendly_ans = self.format_user_friendly_answer(answer_text, unique_cited)
+        citation_cards = [self.get_citation_metadata(eid) for eid in unique_cited]
 
         return {
             "query": query,
             "answer": answer_text,
+            "friendly_answer": friendly_ans,
             "cited_email_ids": unique_cited,
+            "citation_cards": citation_cards,
             "sources": retrieved_docs[:4],
             "confidence": 0.95 if unique_cited else 0.5
         }
