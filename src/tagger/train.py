@@ -46,7 +46,10 @@ def train_sentence_tagger(
     print(f"Total sentences: {len(records)} | Train sentences: {len(train_records)} | Val sentences: {len(val_records)}")
 
     # 2. Embedding Model
-    embedder = SentenceTransformer(EMBEDDING_MODEL_NAME)
+    try:
+        embedder = SentenceTransformer(EMBEDDING_MODEL_NAME, local_files_only=True)
+    except Exception:
+        embedder = SentenceTransformer(EMBEDDING_MODEL_NAME)
 
     train_dataset = SentenceDataset(train_records, embedder)
     val_dataset = SentenceDataset(val_records, embedder)
