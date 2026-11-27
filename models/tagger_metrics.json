@@ -1,0 +1,117 @@
+{
+  "dataset_stats": {
+    "total_sentences": 119,
+    "train_sentences": 92,
+    "val_sentences": 27,
+    "train_threads": [
+      "THR-001",
+      "THR-002",
+      "THR-003",
+      "THR-004",
+      "THR-005",
+      "THR-006",
+      "THR-007"
+    ],
+    "val_threads": [
+      "THR-008",
+      "THR-009",
+      "THR-010"
+    ]
+  },
+  "bigru_metrics": {
+    "macro_f1": 0.3054421768707482,
+    "weighted_f1": 0.4393298059964726,
+    "per_class": {
+      "DECISION": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 1.0
+      },
+      "APPROVAL": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1-score": 0.6666666666666666,
+        "support": 2.0
+      },
+      "ACTION_ITEM": {
+        "precision": 0.4,
+        "recall": 0.6666666666666666,
+        "f1-score": 0.5,
+        "support": 3.0
+      },
+      "DEADLINE": {
+        "precision": 0.3333333333333333,
+        "recall": 0.5,
+        "f1-score": 0.4,
+        "support": 4.0
+      },
+      "QUESTION": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 0.0
+      },
+      "SUPERSEDES_PREVIOUS": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 4.0
+      },
+      "OTHER": {
+        "precision": 0.5333333333333333,
+        "recall": 0.6153846153846154,
+        "f1-score": 0.5714285714285714,
+        "support": 13.0
+      }
+    }
+  },
+  "regex_baseline_metrics": {
+    "macro_f1": 0.5203690671670967,
+    "weighted_f1": 0.7326724644732308,
+    "per_class": {
+      "DECISION": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 1.0
+      },
+      "APPROVAL": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 2.0
+      },
+      "ACTION_ITEM": {
+        "precision": 0.75,
+        "recall": 1.0,
+        "f1-score": 0.8571428571428571,
+        "support": 3.0
+      },
+      "DEADLINE": {
+        "precision": 0.8,
+        "recall": 1.0,
+        "f1-score": 0.8888888888888888,
+        "support": 4.0
+      },
+      "QUESTION": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 0.0
+      },
+      "SUPERSEDES_PREVIOUS": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 4.0
+      },
+      "OTHER": {
+        "precision": 0.8125,
+        "recall": 1.0,
+        "f1-score": 0.896551724137931,
+        "support": 13.0
+      }
+    }
+  }
+}

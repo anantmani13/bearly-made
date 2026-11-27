@@ -1,0 +1,120 @@
+sentence_id,email_id,thread_id,sentence_idx,text,label
+1,E013,THR-003,0,Annual technical fest is proposed for 14-16 November 2026.,OTHER
+2,E013,THR-003,1,We request Main Auditorium and Central Lawn.,OTHER
+3,E013,THR-003,2,Please confirm availability.,ACTION_ITEM
+4,E014,THR-003,0,Main Auditorium is available on all three dates.,OTHER
+5,E014,THR-003,1,Central Lawn is available on 14 and 15 November only due to maintenance on 16 November.,DEADLINE
+6,E015,THR-003,0,Outdoor activities can move to East Sports Ground on 16 November.,DEADLINE
+7,E015,THR-003,1,Please place a provisional hold on the other venues.,ACTION_ITEM
+8,E016,THR-003,0,"Approved: Main Auditorium for 14-16 November, Central Lawn for 14-15 November, and East Sports Ground for outdoor activities on 16 November.",APPROVAL
+9,E016,THR-003,1,Facilities should confirm power and security by 30 October.,DEADLINE
+10,E029,THR-006,0,I attended National Materials Conference in Pune from 18-20 August.,OTHER
+11,E029,THR-006,1,Travel tickets and hotel invoice are attached for reimbursement.,OTHER
+12,E030,THR-006,0,Claim is missing return boarding pass and conference attendance certificate.,OTHER
+13,E030,THR-006,1,Please submit both.,ACTION_ITEM
+14,E031,THR-006,0,Return boarding pass and attendance certificate are attached.,OTHER
+15,E031,THR-006,1,Please confirm completeness.,ACTION_ITEM
+16,E032,THR-006,0,Documents are complete.,OTHER
+17,E032,THR-006,1,"Eligible reimbursement is INR 24,650 and has been forwarded for approval.",OTHER
+18,E001,THR-001,0,We need one CNC turning centre for the Manufacturing Lab.,OTHER
+19,E001,THR-001,1,Please collect three technical and commercial quotations.,ACTION_ITEM
+20,E001,THR-001,2,The requirement note is attached.,OTHER
+21,E033,THR-006,0,"Approved reimbursement of INR 24,650 as per institute travel policy.",APPROVAL
+22,E033,THR-006,1,Accounts may process payment.,OTHER
+23,E002,THR-001,0,"Quotations received: Vendor A INR 18.4 lakh, Vendor B INR 17.9 lakh, Vendor C INR 19.1 lakh.",OTHER
+24,E002,THR-001,1,"Vendor B is lowest, subject to technical compliance.",OTHER
+25,E034,THR-006,0,"INR 24,650 was transferred on 4 September 2026.",OTHER
+26,E034,THR-006,1,Claim is closed.,OTHER
+27,E003,THR-001,0,Technical committee found Vendor A does not meet the spindle speed range.,OTHER
+28,E003,THR-001,1,Vendor B meets all mandatory specifications and offers delivery within eight weeks.,DEADLINE
+29,E003,THR-001,2,Vendor C is compliant but has a longer delivery period.,OTHER
+30,E004,THR-001,0,The department recommends Vendor B at INR 17.9 lakh based on technical compliance and commercial comparison.,OTHER
+31,E004,THR-001,1,Please approve procurement.,ACTION_ITEM
+32,E005,THR-001,0,Approved.,APPROVAL
+33,E005,THR-001,1,"Proceed with Vendor B for INR 17.9 lakh, subject to standard purchase terms and budget confirmation.",OTHER
+34,E005,THR-001,2,Purchase section may initiate the purchase order.,ACTION_ITEM
+35,E006,THR-001,0,Accounts confirmed budget availability.,APPROVAL
+36,E006,THR-001,1,Purchase order is being prepared.,OTHER
+37,E006,THR-001,2,Please issue it to the vendor by 11 September 2026.,DEADLINE
+38,E008,THR-002,0,Final-year students need bonafide certificates for scholarship renewal.,OTHER
+39,E008,THR-002,1,Please confirm required documents and processing timeline.,ACTION_ITEM
+40,E009,THR-002,0,Students must submit institute ID copy and current semester fee receipt.,ACTION_ITEM
+41,E009,THR-002,1,Applications received by 16 September will be processed by 20 September.,DEADLINE
+42,E010,THR-002,0,Please circulate the requirements.,ACTION_ITEM
+43,E010,THR-002,1,The department office will verify enrollment before forwarding complete applications to the Registrar.,ACTION_ITEM
+44,E007,THR-001,0,Purchase order has been sent to Vendor B.,OTHER
+45,E007,THR-001,1,Vendor acknowledged receipt and confirmed the eight-week delivery schedule.,APPROVAL
+46,E007,THR-001,2,Delivery and installation remain pending.,OTHER
+47,E045,THR-009,0,Sanctioned grant allows INR 3.5 lakh for consumables this financial year.,APPROVAL
+48,E045,THR-009,1,Submit revised itemized plan before placing orders.,SUPERSEDES_PREVIOUS
+49,E046,THR-009,0,"Revised consumables plan totals INR 3.42 lakh for sensors, test coupons, and calibration materials.",SUPERSEDES_PREVIOUS
+50,E046,THR-009,1,Please confirm eligibility.,ACTION_ITEM
+51,E011,THR-002,0,42 applications were received before the deadline.,OTHER
+52,E011,THR-002,1,Four are incomplete because fee receipts are missing.,OTHER
+53,E011,THR-002,2,The remaining 38 verified applications have been forwarded to the Registrar.,OTHER
+54,E047,THR-009,0,Items are eligible under consumables head.,OTHER
+55,E047,THR-009,1,INR 3.42 lakh is within INR 3.5 lakh cap.,OTHER
+56,E047,THR-009,2,Individual purchase approvals still follow procurement rules.,OTHER
+57,E048,THR-009,0,Revised plan accepted for budget planning only.,SUPERSEDES_PREVIOUS
+58,E048,THR-009,1,This is not purchase authorization; submit individual requisitions for approval before ordering.,ACTION_ITEM
+59,E012,THR-002,0,38 bonafide certificates are ready for collection.,OTHER
+60,E012,THR-002,1,Four incomplete applications remain on hold pending fee receipts.,OTHER
+61,E019,THR-004,0,UTM in Materials Testing Lab has unstable load readings and is out of service.,OTHER
+62,E019,THR-004,1,Please arrange inspection.,ACTION_ITEM
+63,E020,THR-004,0,Technician can visit on 23 September.,OTHER
+64,E020,THR-004,1,"Inspection and calibration estimate is INR 28,000, excluding parts.",OTHER
+65,E021,THR-004,0,"Approved inspection and calibration up to INR 28,000.",APPROVAL
+66,E021,THR-004,1,Any replacement parts require a separate quote and approval.,OTHER
+67,E022,THR-004,0,Technician found a damaged load-cell connector.,OTHER
+68,E022,THR-004,1,"Replacement quote is INR 6,500; separate approval is requested.",OTHER
+69,E023,THR-004,0,"Additional INR 6,500 replacement is approved.",APPROVAL
+70,E023,THR-004,1,Complete repair and calibration certificate by 29 September.,DEADLINE
+71,E024,THR-004,0,Connector replaced and calibration completed.,OTHER
+72,E024,THR-004,1,UTM passed verification and can be returned to service.,OTHER
+73,E024,THR-004,2,Certificate attached.,OTHER
+74,E025,THR-005,0,"Seminar planned for 12 November 2026, 10:00-13:00.",DEADLINE
+75,E025,THR-005,1,Please reserve Seminar Hall 2 and arrange projector.,ACTION_ITEM
+76,E026,THR-005,0,Seminar Hall 2 is available 09:00-14:00.,DEADLINE
+77,E026,THR-005,1,A ceiling projector is installed.,OTHER
+78,E026,THR-005,2,Please confirm attendance and seating layout.,ACTION_ITEM
+79,E027,THR-005,0,Expected attendance is 85.,OTHER
+80,E027,THR-005,1,Classroom seating is preferred.,OTHER
+81,E027,THR-005,2,Please arrange two wireless microphones and a laptop adapter.,ACTION_ITEM
+82,E028,THR-005,0,"Hall reserved for 12 November, 09:00-14:00.",DEADLINE
+83,E028,THR-005,1,Projector and classroom seating confirmed.,APPROVAL
+84,E028,THR-005,2,Seminar Support will arrange microphones and adapter.,OTHER
+85,E035,THR-007,0,Department office requires two network laser printers.,OTHER
+86,E035,THR-007,1,Minimum specifications are attached.,OTHER
+87,E036,THR-007,0,"Quotes: Printwell INR 32,000 each, OfficeTech INR 29,500 each, PaperPro INR 34,000 each.",OTHER
+88,E036,THR-007,1,OfficeTech is lowest; technical review is underway.,OTHER
+89,E037,THR-007,0,OfficeTech model supports network printing and duplex features with one-year onsite warranty.,OTHER
+90,E037,THR-007,1,All three models meet minimum specifications.,OTHER
+91,E038,THR-007,0,"Approved two OfficeTech printers at INR 29,500 each, total INR 59,000, from office equipment budget.",APPROVAL
+92,E038,THR-007,1,Issue order by 14 October.,DEADLINE
+93,E041,THR-008,0,Mid-semester timetable is being finalized for 2-10 November 2026.,OTHER
+94,E041,THR-008,1,Report room or faculty conflicts by 15 October.,DEADLINE
+95,E039,THR-007,0,Purchase order issued to OfficeTech.,DECISION
+96,E039,THR-007,1,Delivery expected by 20 October.,DEADLINE
+97,E042,THR-008,0,Manufacturing Processes exam on 5 November at 14:00 has a room conflict because Lab 1 is booked for accreditation.,DEADLINE
+98,E042,THR-008,1,Request Lecture Hall 4.,OTHER
+99,E043,THR-008,0,Lecture Hall 4 is available.,OTHER
+100,E043,THR-008,1,Exam remains 5 November at 14:00; venue changes from Lab 1 to Lecture Hall 4.,DEADLINE
+101,E043,THR-008,2,Inform students and invigilators.,OTHER
+102,E044,THR-008,0,Revised venue circulated to enrolled students and invigilators.,SUPERSEDES_PREVIOUS
+103,E044,THR-008,1,Date and time are unchanged.,OTHER
+104,E040,THR-007,0,Both printers delivered and installed.,OTHER
+105,E040,THR-007,1,IT Support verified network printing and duplex operation.,OTHER
+106,E040,THR-007,2,Request complete.,OTHER
+107,E049,THR-010,0,Users report intermittent connectivity in Engineering Block since 08:30 IST.,DEADLINE
+108,E049,THR-010,1,Please investigate and provide restoration estimate.,ACTION_ITEM
+109,E050,THR-010,0,Initial checks indicate failed distribution switch on second floor.,OTHER
+110,E050,THR-010,1,Replacement unit is available in IT inventory.,OTHER
+111,E051,THR-010,0,Access to second-floor network cabinet is approved.,APPROVAL
+112,E051,THR-010,1,Coordinate power isolation with Facilities before replacement.,OTHER
+113,E052,THR-010,0,Distribution switch replaced and connectivity tests passed at 12:30 IST.,DECISION
+114,E052,THR-010,1,Monitoring continues for 24 hours.,OTHER
+115,E052,THR-010,2,Helpdesk may close tickets if no further drops occur.,OTHER
+116,E017,THR-003,0,Power distribution plan is attached.,OTHER
+117,E017,THR-003,1,"Security Office, please provide staffing plan by 2 November.",DEADLINE
+118,E018,THR-003,0,Security staffing confirmed: six guards per shift at Main Auditorium and four at East Sports Ground.,APPROVAL
+119,E018,THR-003,1,One supervisor will coordinate across venues.,OTHER
