@@ -24,10 +24,12 @@ class AgenticRAG:
 
     def tool_get_thread(self, thread_id: str) -> Dict[str, Any]:
         """Tool: Returns complete chronological conversation and metadata for a thread."""
-        cur = self.conn.cursor()
+        conn = get_db_connection()
+        cur = conn.cursor()
         cur.execute("SELECT * FROM threads WHERE thread_id = ?", (thread_id,))
         th = cur.fetchone()
         if not th:
+            conn.close()
             return {"error": f"Thread {thread_id} not found."}
 
         cur.execute("SELECT * FROM emails WHERE thread_id = ? ORDER BY timestamp ASC", (thread_id,))
@@ -38,6 +40,7 @@ class AgenticRAG:
 
         cur.execute("SELECT * FROM action_items WHERE thread_id = ?", (thread_id,))
         actions = [dict(r) for r in cur.fetchall()]
+        conn.close()
 
         return {
             "thread_info": dict(th),
@@ -48,7 +51,8 @@ class AgenticRAG:
 
     def tool_list_pending_actions(self, owner: Optional[str] = None, status: Optional[str] = None) -> List[Dict[str, Any]]:
         """Tool: Queries active pending action items and tasks."""
-        cur = self.conn.cursor()
+        conn = get_db_connection()
+        cur = conn.cursor()
         query = "SELECT * FROM action_items WHERE 1=1"
         params = []
         if status:
@@ -58,7 +62,9 @@ class AgenticRAG:
             query += " AND owner LIKE ?"
             params.append(f"%{owner}%")
         cur.execute(query, params)
-        return [dict(r) for r in cur.fetchall()]
+        res = [dict(r) for r in cur.fetchall()]
+        conn.close()
+        return res
 
     def tool_query_graph(self, entity_id: str, as_of_date: Optional[str] = None) -> List[Dict[str, Any]]:
         """Tool: Traverses temporal knowledge graph for an entity as of a specific date."""

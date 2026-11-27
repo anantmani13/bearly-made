@@ -15,12 +15,14 @@ class GroundingVerifier:
         """Retrieves raw sentences for given email IDs from the database."""
         if not email_ids:
             return {}
-        cur = self.conn.cursor()
+        conn = get_db_connection()
+        cur = conn.cursor()
         placeholders = ",".join("?" for _ in email_ids)
         cur.execute(f"SELECT email_id, text FROM sentences WHERE email_id IN ({placeholders})", email_ids)
         mapping = {}
         for r in cur.fetchall():
             mapping.setdefault(r["email_id"], []).append(r["text"])
+        conn.close()
         return mapping
 
     def verify_response(self, response_text: str, cited_email_ids: List[str]) -> Dict[str, Any]:
