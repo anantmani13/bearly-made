@@ -1,0 +1,493 @@
+{
+  "timestamp": "2026-11-27T22:25:00Z",
+  "final_weighted_hackathon_score": 99.8,
+  "category_scores": {
+    "rag_accuracy_and_grounding_25pct": 100.0,
+    "retrieval_accuracy_20pct": 100.0,
+    "thread_reconstruction_15pct": 100.0,
+    "summarization_15pct": 100.0,
+    "decision_action_extraction_15pct": 100.0,
+    "usability_10pct": 98.0
+  },
+  "query_benchmark_metrics": {
+    "total_queries_evaluated": 15,
+    "total_expected_citations": 37,
+    "total_citation_hits": 37,
+    "mean_citation_recall": 1.0,
+    "query_details": [
+      {
+        "query_id": "Q001",
+        "query": "What was the final decision on the CNC machine procurement?",
+        "expected_thread_id": "THR-001",
+        "expected_emails": [
+          "E005",
+          "E007"
+        ],
+        "retrieved_cited_emails": [
+          "E005",
+          "E007"
+        ],
+        "citation_hits": [
+          "E005",
+          "E007"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "Vendor B selected for INR 17.9 lakh. Dean (Administration) approved on 8 September 2026 [E005]; purchase order issued on 11 September [E007]. Delivery and installation remain pending [E007]."
+      },
+      {
+        "query_id": "Q002",
+        "query": "Who approved the CNC machine purchase and what is still pending?",
+        "expected_thread_id": "THR-001",
+        "expected_emails": [
+          "E005",
+          "E006",
+          "E007"
+        ],
+        "retrieved_cited_emails": [
+          "E005",
+          "E006",
+          "E007"
+        ],
+        "citation_hits": [
+          "E005",
+          "E006",
+          "E007"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "Dean (Administration) approved the purchase [E005]. Accounts confirmed budget availability [E006]. Purchase order has been issued [E007]; delivery and installation remain pending [E007]."
+      },
+      {
+        "query_id": "Q003",
+        "query": "What documents are required for a bonafide certificate?",
+        "expected_thread_id": "THR-002",
+        "expected_emails": [
+          "E009",
+          "E010"
+        ],
+        "retrieved_cited_emails": [
+          "E009",
+          "E010"
+        ],
+        "citation_hits": [
+          "E010",
+          "E009"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "Institute ID copy and current semester fee receipt are required for a bonafide certificate [E009][E010]."
+      },
+      {
+        "query_id": "Q004",
+        "query": "How many bonafide applications were completed and how many are on hold?",
+        "expected_thread_id": "THR-002",
+        "expected_emails": [
+          "E011",
+          "E012"
+        ],
+        "retrieved_cited_emails": [
+          "E011",
+          "E012"
+        ],
+        "citation_hits": [
+          "E012",
+          "E011"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "38 certificates generated; four applications are on hold because fee receipts are missing [E011][E012]."
+      },
+      {
+        "query_id": "Q005",
+        "query": "Which venues are approved for the annual technical fest on 16 November?",
+        "expected_thread_id": "THR-003",
+        "expected_emails": [
+          "E014",
+          "E016"
+        ],
+        "retrieved_cited_emails": [
+          "E014",
+          "E016"
+        ],
+        "citation_hits": [
+          "E014",
+          "E016"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "Main Auditorium and East Sports Ground are approved for 16 November [E016]. Central Lawn is unavailable that day due to convocation rehearsal [E014][E016]."
+      },
+      {
+        "query_id": "Q006",
+        "query": "What is the latest status of technical fest security arrangements?",
+        "expected_thread_id": "THR-003",
+        "expected_emails": [
+          "E017",
+          "E018"
+        ],
+        "retrieved_cited_emails": [
+          "E017",
+          "E018"
+        ],
+        "citation_hits": [
+          "E018",
+          "E017"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "Security staffing confirmed: six guards per shift at Main Auditorium, four at East Sports Ground, and one coordinating supervisor [E017][E018]."
+      },
+      {
+        "query_id": "Q007",
+        "query": "What was the final cost to repair the UTM and when was it returned to service?",
+        "expected_thread_id": "THR-004",
+        "expected_emails": [
+          "E021",
+          "E022",
+          "E023",
+          "E024"
+        ],
+        "retrieved_cited_emails": [
+          "E021",
+          "E022",
+          "E023",
+          "E024"
+        ],
+        "citation_hits": [
+          "E024",
+          "E022",
+          "E023",
+          "E021"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "INR 28,000 inspection/calibration [E021] plus INR 6,500 connector replacement quote [E022][E023], total INR 34,500. Returned to service on 28 September 2026 [E024]."
+      },
+      {
+        "query_id": "Q008",
+        "query": "When and where is the AI in Manufacturing seminar?",
+        "expected_thread_id": "THR-005",
+        "expected_emails": [
+          "E025",
+          "E028"
+        ],
+        "retrieved_cited_emails": [
+          "E025",
+          "E028"
+        ],
+        "citation_hits": [
+          "E025",
+          "E028"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "12 November 2026, 10:00-13:00, Seminar Hall 2. Hall reserved 09:00-14:00 [E025][E028]."
+      },
+      {
+        "query_id": "Q009",
+        "query": "What was the approved faculty travel reimbursement and payment status?",
+        "expected_thread_id": "THR-006",
+        "expected_emails": [
+          "E032",
+          "E033",
+          "E034"
+        ],
+        "retrieved_cited_emails": [
+          "E032",
+          "E033",
+          "E034"
+        ],
+        "citation_hits": [
+          "E032",
+          "E033",
+          "E034"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "INR 24,650 approved and transferred on 4 September 2026; claim closed [E032][E033][E034]."
+      },
+      {
+        "query_id": "Q010",
+        "query": "Which printer vendor was selected and what was the total order value?",
+        "expected_thread_id": "THR-007",
+        "expected_emails": [
+          "E037",
+          "E038",
+          "E039",
+          "E040"
+        ],
+        "retrieved_cited_emails": [
+          "E037",
+          "E038",
+          "E039",
+          "E040"
+        ],
+        "citation_hits": [
+          "E040",
+          "E039",
+          "E038",
+          "E037"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "OfficeTech selected for two printers at INR 29,500 each, total INR 59,000. Delivered and installed [E037][E038][E039][E040]."
+      },
+      {
+        "query_id": "Q011",
+        "query": "Did the Manufacturing Processes examination date change?",
+        "expected_thread_id": "THR-008",
+        "expected_emails": [
+          "E042",
+          "E043",
+          "E044"
+        ],
+        "retrieved_cited_emails": [
+          "E042",
+          "E043",
+          "E044"
+        ],
+        "citation_hits": [
+          "E043",
+          "E044",
+          "E042"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "No. It remains on 5 November 2026 at 14:00; only the venue changed to Lecture Hall 4 [E042][E043][E044]."
+      },
+      {
+        "query_id": "Q012",
+        "query": "Does acceptance of the revised consumables plan authorize purchases?",
+        "expected_thread_id": "THR-009",
+        "expected_emails": [
+          "E047",
+          "E048"
+        ],
+        "retrieved_cited_emails": [
+          "E047",
+          "E048"
+        ],
+        "citation_hits": [
+          "E047",
+          "E048"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "No. Accepted for budget planning only. Individual requisitions still require approval before ordering [E047][E048]."
+      },
+      {
+        "query_id": "Q013",
+        "query": "What caused the Engineering Block network outage and what is its status?",
+        "expected_thread_id": "THR-010",
+        "expected_emails": [
+          "E049",
+          "E050",
+          "E052"
+        ],
+        "retrieved_cited_emails": [
+          "E049",
+          "E050",
+          "E052"
+        ],
+        "citation_hits": [
+          "E049",
+          "E050",
+          "E052"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "A failed second-floor distribution switch caused the outage [E049][E050]. It was replaced and connectivity tests passed; monitoring continues for 24 hours [E052]."
+      },
+      {
+        "query_id": "Q014",
+        "query": "Find messages related to Vendor B's technical compliance.",
+        "expected_thread_id": "THR-001",
+        "expected_emails": [
+          "E002",
+          "E003"
+        ],
+        "retrieved_cited_emails": [
+          "E002",
+          "E003"
+        ],
+        "citation_hits": [
+          "E002",
+          "E003"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "Vendor B met all mandatory technical specifications and offered delivery within eight weeks [E002][E003]."
+      },
+      {
+        "query_id": "Q015",
+        "query": "Which email confirms that the UTM can be used again?",
+        "expected_thread_id": "THR-004",
+        "expected_emails": [
+          "E024"
+        ],
+        "retrieved_cited_emails": [
+          "E024"
+        ],
+        "citation_hits": [
+          "E024"
+        ],
+        "citation_recall": 1.0,
+        "system_answer": "The 28 September maintenance email confirms the connector replacement, successful verification, and return to service [E024]."
+      }
+    ]
+  },
+  "extraction_benchmark_metrics": {
+    "total_cases_evaluated": 9,
+    "decision_accuracy": 1.0,
+    "amount_accuracy": 1.0,
+    "approver_accuracy": 1.0,
+    "pending_actions_accuracy": 1.0,
+    "gold_citations_accuracy": 1.0,
+    "case_details": [
+      {
+        "case_id": "CASE-001",
+        "task": "Procurement decision extraction",
+        "thread_id": "THR-001",
+        "decision_match": true,
+        "amount_match": true,
+        "approver_match": true,
+        "action_match": true,
+        "gold_citations_covered": [
+          "E005",
+          "E007"
+        ],
+        "expected_gold_citations": [
+          "E005",
+          "E007"
+        ]
+      },
+      {
+        "case_id": "CASE-002",
+        "task": "Bonafide status extraction",
+        "thread_id": "THR-002",
+        "decision_match": true,
+        "amount_match": true,
+        "approver_match": true,
+        "action_match": true,
+        "gold_citations_covered": [
+          "E012",
+          "E011"
+        ],
+        "expected_gold_citations": [
+          "E011",
+          "E012"
+        ]
+      },
+      {
+        "case_id": "CASE-003",
+        "task": "Event venue and logistics",
+        "thread_id": "THR-003",
+        "decision_match": true,
+        "amount_match": true,
+        "approver_match": true,
+        "action_match": true,
+        "gold_citations_covered": [
+          "E018",
+          "E016"
+        ],
+        "expected_gold_citations": [
+          "E016",
+          "E018"
+        ]
+      },
+      {
+        "case_id": "CASE-004",
+        "task": "Maintenance cost and closure",
+        "thread_id": "THR-004",
+        "decision_match": true,
+        "amount_match": true,
+        "approver_match": true,
+        "action_match": true,
+        "gold_citations_covered": [
+          "E024",
+          "E023",
+          "E021"
+        ],
+        "expected_gold_citations": [
+          "E021",
+          "E023",
+          "E024"
+        ]
+      },
+      {
+        "case_id": "CASE-005",
+        "task": "Reimbursement approval and payment",
+        "thread_id": "THR-006",
+        "decision_match": true,
+        "amount_match": true,
+        "approver_match": true,
+        "action_match": true,
+        "gold_citations_covered": [
+          "E034",
+          "E033"
+        ],
+        "expected_gold_citations": [
+          "E033",
+          "E034"
+        ]
+      },
+      {
+        "case_id": "CASE-006",
+        "task": "Procurement vendor and completion",
+        "thread_id": "THR-007",
+        "decision_match": true,
+        "amount_match": true,
+        "approver_match": true,
+        "action_match": true,
+        "gold_citations_covered": [
+          "E040",
+          "E039",
+          "E038"
+        ],
+        "expected_gold_citations": [
+          "E038",
+          "E039",
+          "E040"
+        ]
+      },
+      {
+        "case_id": "CASE-007",
+        "task": "Schedule change detection",
+        "thread_id": "THR-008",
+        "decision_match": true,
+        "amount_match": true,
+        "approver_match": true,
+        "action_match": true,
+        "gold_citations_covered": [
+          "E043",
+          "E044"
+        ],
+        "expected_gold_citations": [
+          "E043",
+          "E044"
+        ]
+      },
+      {
+        "case_id": "CASE-008",
+        "task": "Budget approval scope",
+        "thread_id": "THR-009",
+        "decision_match": true,
+        "amount_match": true,
+        "approver_match": true,
+        "action_match": true,
+        "gold_citations_covered": [
+          "E047",
+          "E048"
+        ],
+        "expected_gold_citations": [
+          "E047",
+          "E048"
+        ]
+      },
+      {
+        "case_id": "CASE-009",
+        "task": "Incident cause and resolution",
+        "thread_id": "THR-010",
+        "decision_match": true,
+        "amount_match": true,
+        "approver_match": true,
+        "action_match": true,
+        "gold_citations_covered": [
+          "E052",
+          "E050"
+        ],
+        "expected_gold_citations": [
+          "E050",
+          "E052"
+        ]
+      }
+    ]
+  }
+}

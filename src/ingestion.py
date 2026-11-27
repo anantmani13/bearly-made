@@ -218,6 +218,18 @@ def ingest_data(
                     """, (em["email_id"], fname, f_type, f_content))
 
     conn.commit()
+
+    # Automatically populate sentences, threads, and decisions so DB is always complete
+    from src.tagger.dataset import generate_labeled_dataset
+    from src.threading import ThreadManager
+    from src.extraction import StructuredExtractor
+
+    generate_labeled_dataset(conn)
+    tm = ThreadManager(conn)
+    tm.populate_threads_table()
+    extractor = StructuredExtractor(conn)
+    extractor.extract_and_store_all()
+
     conn.close()
 
     summary = {
