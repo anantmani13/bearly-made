@@ -183,8 +183,14 @@ def ingest_data(
     thread_metrics = compute_thread_embedding_metrics(emails_to_insert)
 
     # 4. Insert into SQLite
+    cur.execute("PRAGMA foreign_keys = OFF;")
+    cur.execute("DELETE FROM threads;")
     cur.execute("DELETE FROM attachments;")
+    cur.execute("DELETE FROM sentences;")
+    cur.execute("DELETE FROM decisions;")
+    cur.execute("DELETE FROM action_items;")
     cur.execute("DELETE FROM emails;")
+    cur.execute("PRAGMA foreign_keys = ON;")
 
     for em in emails_to_insert:
         cur.execute("""
