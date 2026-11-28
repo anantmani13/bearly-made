@@ -248,6 +248,48 @@ class AgenticRAG:
 
         # Clean duplicates in cited_email_ids
         unique_cited = list(dict.fromkeys(cited_email_ids))
+
+        # Enforce strict RBAC check on all cited emails before returning
+        from src.rbac import AccessControlManager
+        if unique_cited:
+            conn = get_db_connection()
+            cur = conn.cursor()
+            placeholders = ",".join("?" for _ in unique_cited)
+            cur.execute(f"SELECT email_id, security_level FROM emails WHERE email_id IN ({placeholders})", unique_cited)
+            sec_map = {r["email_id"]: r["security_level"] for r in cur.fetchall()}
+            
+            permitted_cited = [
+                eid for eid in unique_cited
+                if AccessControlManager.can_access(role, sec_map.get(eid, "internal"))
+            ]
+            if not permitted_cited:
+                conn.close()
+                return {
+                    "query": query,
+                    "answer": "Not found in the emails.",
+                    "friendly_answer": "🔒 Access Restricted: Information on this topic is confidential or restricted for your current role.",
+                    "cited_email_ids": [],
+                    "citation_cards": [],
+                    "highlight_sentences": {},
+                    "sources": [],
+                    "confidence": 0.0
+                }
+            unique_cited = permitted_cited
+
+            # Fetch key tagged sentences for smart yellow highlighting in UI
+            placeholders_p = ",".join("?" for _ in unique_cited)
+            cur.execute(f"""
+                SELECT email_id, text FROM sentences
+                WHERE email_id IN ({placeholders_p})
+                AND tag IN ('DECISION', 'APPROVAL', 'ACTION_ITEM', 'DEADLINE', 'SUPERSEDES_PREVIOUS')
+            """, unique_cited)
+            highlight_sentences: Dict[str, List[str]] = {}
+            for r in cur.fetchall():
+                highlight_sentences.setdefault(r["email_id"], []).append(r["text"])
+            conn.close()
+        else:
+            highlight_sentences = {}
+
         friendly_ans = self.format_user_friendly_answer(answer_text, unique_cited)
         citation_cards = [self.get_citation_metadata(eid) for eid in unique_cited]
 
@@ -257,6 +299,7 @@ class AgenticRAG:
             "friendly_answer": friendly_ans,
             "cited_email_ids": unique_cited,
             "citation_cards": citation_cards,
+            "highlight_sentences": highlight_sentences,
             "sources": retrieved_docs[:4],
             "confidence": 0.95 if unique_cited else 0.5
         }

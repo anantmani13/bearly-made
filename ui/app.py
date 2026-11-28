@@ -7,11 +7,20 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 import streamlit as st
+import pandas as pd
 import json
 from datetime import datetime
 from src.database import get_db_connection
 from src.rag import AgenticRAG
 from src.verifier import GroundingVerifier
+from src.analytics import (
+    highlight_text_html,
+    get_morning_briefing,
+    get_budget_breakdown,
+    detect_conflicts_and_clashes,
+    build_decision_map_dot,
+    generate_audit_report_markdown,
+)
 
 st.set_page_config(
     page_title="Campus Mail Assistant",
@@ -62,14 +71,20 @@ st.markdown("""
         font-size: 0.8em;
         font-weight: 600;
     }
-    .status-pill-open {
-        color: #92400e;
-        font-weight: 600;
+    .email-highlight-box {
+        background-color: #f8fafc;
+        border-left: 4px solid #3b82f6;
+        padding: 14px 16px;
+        border-radius: 6px;
+        font-size: 0.95em;
+        line-height: 1.6;
+        color: #1e293b;
+        margin-bottom: 12px;
     }
 </style>
 """, unsafe_allow_html=True)
 
-# Helper functions for human-friendly formatting
+# Helper mappings for human-friendly display
 ROLE_DISPLAY_MAP = {
     "admin": "Administrator (Full Access)",
     "hod": "Head of Department",
@@ -119,6 +134,18 @@ selected_role_label = st.sidebar.selectbox(
 user_role = [k for k, v in ROLE_DISPLAY_MAP.items() if v == selected_role_label][0]
 st.sidebar.info(ROLE_DESCRIPTIONS[user_role])
 
+# Feature #4: One-Click Audit & Meeting Minutes Export
+st.sidebar.markdown("---")
+st.sidebar.subheader("📄 Audit & Meeting Minutes")
+report_md = generate_audit_report_markdown(role=user_role)
+st.sidebar.download_button(
+    label="📥 Download Summary Report",
+    data=report_md,
+    file_name=f"campus_decisions_{user_role}.md",
+    mime="text/markdown",
+    help="Downloads a clean summary of all decisions and pending tasks you have access to."
+)
+
 # Attention Needed (Stalled Threads)
 st.sidebar.markdown("---")
 st.sidebar.subheader("⏰ Needs Attention")
@@ -138,12 +165,40 @@ tabs = st.tabs([
     "💬 Ask a Question",
     "📈 Decision History",
     "📋 Pending Tasks & Reminders",
+    "💰 Budget & Conflicts",
     "📬 Email Conversations",
     "📊 System Overview"
 ])
 
-# --- TAB 1: Ask a Question ---
+# --- TAB 1: Ask a Question + Morning Briefing + Yellow Highlighter + Privacy Shield ---
 with tabs[0]:
+    # Feature #3: One-Click Morning Briefing
+    with st.expander("☀️ Generate Today's Morning Briefing", expanded=False):
+        st.caption(f"Personalized summary for: **{selected_role_label}**")
+        briefing = get_morning_briefing(role=user_role)
+        b1, b2, b3 = st.columns(3)
+        with b1:
+            st.markdown("#### 🔴 Needs Approval / Active")
+            if briefing["stalled"]:
+                for item in briefing["stalled"]:
+                    st.warning(f"**{item['subject']}**\n\n{STATUS_LABELS.get(item['predicted_status'], 'Active')}")
+            else:
+                st.success("Nothing stalled!")
+        with b2:
+            st.markdown("#### 🟡 Pending Tasks")
+            if briefing["pending_actions"]:
+                for act in briefing["pending_actions"][:4]:
+                    st.info(f"**{act['task_description']}**\n\nOwner: {act['owner']}")
+            else:
+                st.success("No pending tasks!")
+        with b3:
+            st.markdown("#### 🟢 Recently Completed")
+            if briefing["completed"]:
+                for item in briefing["completed"][:4]:
+                    st.success(f"**{item['subject']}**\n\n{STATUS_LABELS.get(item['predicted_status'], 'Done')}")
+            else:
+                st.info("No completed items yet.")
+
     st.subheader("Ask Anything About Official Emails")
     st.markdown("Get clear, verified answers backed directly by official emails and attachments.")
 
@@ -169,62 +224,114 @@ with tabs[0]:
 
     user_query = st.text_input(
         "Your Question:",
-        value=selected_sample if selected_sample != "-- Write your own question below --" else "",
+        value=selected_sample if selected_sample != "-- Write your own query below --" and selected_sample != "-- Write your own question below --" else "",
         placeholder="e.g. What happened with the CNC machine order?"
+    )
+
+    # Feature #5: Privacy Shield Side-by-Side Demo Toggle
+    privacy_demo = st.checkbox(
+        "🛡️ Compare Administrator vs. Student View (Privacy Shield Demo)",
+        value=False,
+        help="See side-by-side how confidential financial & personal data is protected from unauthorized roles."
     )
 
     if st.button("Get Answer", type="primary") or user_query:
         if user_query:
-            with st.spinner("Searching official emails and verifying details..."):
-                raw_ans = rag_engine.answer_query(user_query, role=user_role)
-                verification = verifier.verify_response(raw_ans["answer"], raw_ans["cited_email_ids"])
+            if privacy_demo:
+                with st.spinner("Running side-by-side privacy check..."):
+                    admin_ans = rag_engine.answer_query(user_query, role="admin")
+                    admin_ver = verifier.verify_response(admin_ans["answer"], admin_ans["cited_email_ids"])
+                    stud_ans = rag_engine.answer_query(user_query, role="student")
+                    stud_ver = verifier.verify_response(stud_ans["answer"], stud_ans["cited_email_ids"])
 
-            st.markdown("### Answer")
-            if verification["verified"]:
-                friendly_text = raw_ans.get("friendly_answer", verification["verified_text"])
-                st.success(friendly_text)
+                col_adm, col_stu = st.columns(2)
+                with col_adm:
+                    st.markdown("#### 🔑 Administrator View")
+                    if admin_ver["verified"]:
+                        st.success(admin_ans.get("friendly_answer", admin_ver["verified_text"]))
+                        cards = admin_ans.get("citation_cards", [])
+                        if cards:
+                            badge_html = " ".join(f"<span class='citation-tag'>📄 {c['label']}</span>" for c in cards)
+                            st.markdown(badge_html, unsafe_allow_html=True)
+                    else:
+                        st.warning("Not found in emails.")
 
-                col1, col2 = st.columns([1, 3])
-                with col1:
-                    conf_pct = verification["confidence"] * 100
-                    st.metric("Verification Score", f"{conf_pct:.0f}% Verified")
-                with col2:
-                    st.markdown("**Based on Official Emails From:**")
-                    cards = raw_ans.get("citation_cards", [])
-                    if cards:
-                        badge_html = " ".join(f"<span class='citation-tag'>📄 {c['label']}</span>" for c in cards)
-                        st.markdown(badge_html, unsafe_allow_html=True)
-
-                # Evidence Details
-                if cards:
-                    st.markdown("#### 📑 Supporting Emails")
-                    for c in cards:
-                        with st.expander(f"✉️ {c['label']} — {c['subject']}", expanded=True):
-                            c1, c2 = st.columns(2)
-                            with c1:
-                                st.markdown(f"**Sender:** {c['role']} (`{c['sender']}`)")
-                            with c2:
-                                st.markdown(f"**Sent On:** {c['date']}")
-                            if c["attachments"]:
-                                st.markdown(f"📎 **Attached File:** `{c['attachments']}`")
+                with col_stu:
+                    st.markdown("#### 🎓 Student View (Restricted)")
+                    if stud_ver["verified"]:
+                        st.success(stud_ans.get("friendly_answer", stud_ver["verified_text"]))
+                        cards = stud_ans.get("citation_cards", [])
+                        if cards:
+                            badge_html = " ".join(f"<span class='citation-tag'>📄 {c['label']}</span>" for c in cards)
+                            st.markdown(badge_html, unsafe_allow_html=True)
+                    else:
+                        st.error(stud_ans.get("friendly_answer", "🔒 Access Restricted: Protected confidential information."))
             else:
-                st.warning("We could not find enough verified information in the emails you have permission to view.")
+                with st.spinner("Searching official emails and verifying details..."):
+                    raw_ans = rag_engine.answer_query(user_query, role=user_role)
+                    verification = verifier.verify_response(raw_ans["answer"], raw_ans["cited_email_ids"])
 
-            # Full Original Emails Drawer
-            if raw_ans.get("sources"):
-                with st.expander("📖 Read Full Email & Attachment Text"):
-                    for src in raw_ans.get("sources", []):
-                        sec_badge = SECURITY_LABELS.get(src["security_level"], "🏢 Internal")
-                        st.markdown(f"**{src['subject']}** — {sec_badge}")
-                        st.info(src["raw_body"])
+                st.markdown("### Answer")
+                if verification["verified"]:
+                    friendly_text = raw_ans.get("friendly_answer", verification["verified_text"])
+                    st.success(friendly_text)
 
-# --- TAB 2: Decision History ---
+                    col1, col2 = st.columns([1, 3])
+                    with col1:
+                        conf_pct = verification["confidence"] * 100
+                        st.metric("Verification Score", f"{conf_pct:.0f}% Verified")
+                    with col2:
+                        st.markdown("**Based on Official Emails From:**")
+                        cards = raw_ans.get("citation_cards", [])
+                        if cards:
+                            badge_html = " ".join(f"<span class='citation-tag'>📄 {c['label']}</span>" for c in cards)
+                            st.markdown(badge_html, unsafe_allow_html=True)
+
+                    if cards:
+                        st.markdown("#### 📑 Supporting Emails")
+                        for c in cards:
+                            with st.expander(f"✉️ {c['label']} — {c['subject']}", expanded=True):
+                                c1, c2 = st.columns(2)
+                                with c1:
+                                    st.markdown(f"**Sender:** {c['role']} (`{c['sender']}`)")
+                                with c2:
+                                    st.markdown(f"**Sent On:** {c['date']}")
+                                if c["attachments"]:
+                                    st.markdown(f"📎 **Attached File:** `{c['attachments']}`")
+                else:
+                    st.warning(raw_ans.get("friendly_answer", "We could not find enough verified information in the emails you have permission to view."))
+
+                # Feature #2: Smart Yellow Highlighter inside Full Email Drawer
+                if raw_ans.get("sources"):
+                    highlight_map = raw_ans.get("highlight_sentences", {})
+                    all_highlights = [s for sents in highlight_map.values() for s in sents]
+                    with st.expander("🖍️ Read Full Email & Attachment Text (Key Evidence Highlighted)"):
+                        for src in raw_ans.get("sources", []):
+                            sec_badge = SECURITY_LABELS.get(src["security_level"], "🏢 Internal")
+                            st.markdown(f"**{src['subject']}** — {sec_badge}")
+                            sents_for_doc = highlight_map.get(src["email_id"], all_highlights)
+                            highlighted_html = highlight_text_html(src["raw_body"], sents_for_doc)
+                            st.markdown(f"<div class='email-highlight-box'>{highlighted_html}</div>", unsafe_allow_html=True)
+
+# --- TAB 2: Decision History + Time-Travel Slider + Visual Decision Map ---
 with tabs[1]:
     st.subheader("How Decisions Evolved Over Time")
-    st.markdown("See what was finally approved and whether any earlier plans were changed or replaced.")
+    st.markdown("Use the **Time-Travel Slider** to rewind history, or explore the **Decision Map** to see who approved what.")
 
-    cur.execute("SELECT * FROM decisions ORDER BY thread_id, decision_id ASC")
-    all_decisions = cur.fetchall()
+    cur.execute("SELECT * FROM decisions ORDER BY effective_date ASC, decision_id ASC")
+    all_decisions = [dict(r) for r in cur.fetchall()]
+
+    # Feature #1: Interactive Time-Travel Decision Slider
+    unique_dates = sorted({d["effective_date"] for d in all_decisions if d["effective_date"]})
+    slider_options = unique_dates + ["Latest (All Dates)"]
+    selected_as_of = st.select_slider(
+        "⏳ Time-Travel: View official campus decisions as of:",
+        options=slider_options,
+        value="Latest (All Dates)",
+        format_func=lambda x: "Latest (Current Status)" if x == "Latest (All Dates)" else format_friendly_date(x)
+    )
+
+    cutoff_date = "2099-12-31" if selected_as_of == "Latest (All Dates)" else selected_as_of
 
     cur.execute("SELECT thread_id, subject, topic FROM threads ORDER BY subject ASC")
     threads_rows = cur.fetchall()
@@ -236,12 +343,24 @@ with tabs[1]:
         format_func=lambda x: threads_dict[x]
     )
 
-    thread_decs = [d for d in all_decisions if d["thread_id"] == selected_thread_filter]
+    thread_decs = [
+        d for d in all_decisions
+        if d["thread_id"] == selected_thread_filter and (d["effective_date"] or "") <= cutoff_date
+    ]
 
     if thread_decs:
+        # Determine whether a newer decision in this thread exists on or before cutoff_date
+        latest_date_in_view = max(d["effective_date"] or "" for d in thread_decs)
         for d in thread_decs:
-            is_active = d["is_active"]
-            badge = "<span class='active-badge'>✅ CURRENT DECISION</span>" if is_active else "<span class='superseded-badge'>🔄 REPLACED BY NEWER DECISION</span>"
+            is_replaced_by_cutoff = (d["is_active"] == 0) and any(
+                other["is_active"] == 1 and (other["effective_date"] or "") <= cutoff_date
+                for other in thread_decs
+            )
+            if not is_replaced_by_cutoff:
+                badge = "<span class='active-badge'>✅ ACTIVE AS OF SELECTED DATE</span>"
+            else:
+                badge = "<span class='superseded-badge'>🔄 REPLACED BY NEWER DECISION</span>"
+
             st.markdown(f"#### {badge} {d['decision_text']}", unsafe_allow_html=True)
 
             col1, col2, col3 = st.columns(3)
@@ -258,7 +377,13 @@ with tabs[1]:
             st.caption(f"Exact Quote: \"{d['source_sentences']}\"")
             st.markdown("---")
     else:
-        st.info("No formal decisions were recorded for this conversation.")
+        st.info(f"No decisions had been made on this topic yet as of **{format_friendly_date(cutoff_date)}**. Try moving the slider forward!")
+
+    # Feature #8: Interactive Visual Decision Map
+    with st.expander("🕸️ Visual Decision Map (Who Approved What)", expanded=False):
+        st.caption("Green boxes show current active decisions; red dashed boxes show earlier plans that were replaced.")
+        dot_graph = build_decision_map_dot()
+        st.graphviz_chart(dot_graph, use_container_width=True)
 
 # --- TAB 3: Pending Tasks & Reminders ---
 with tabs[2]:
@@ -324,8 +449,42 @@ Thank you,
 Department Administration Office
 """, language="markdown")
 
-# --- TAB 4: Email Conversations ---
+# --- TAB 4: Budget Tracker & Automatic Conflict Detector ---
 with tabs[3]:
+    st.subheader("💰 Department Spend & Budget Tracker")
+    budget_data = get_budget_breakdown(role=user_role)
+
+    if budget_data["restricted"]:
+        st.warning("🔒 Financial and procurement figures are hidden for Student accounts.")
+    else:
+        b_col1, b_col2, b_col3 = st.columns(3)
+        b_col1.metric("Total Approved / Spent", f"₹{budget_data['total_committed']:,}")
+        b_col2.metric("Planned Budget Allocations", f"₹{budget_data['total_planned']:,}")
+        b_col3.metric("Total Financial Items", len(budget_data["items"]))
+
+        if budget_data["items"]:
+            df_budget = pd.DataFrame(budget_data["items"])
+            st.markdown("#### Spend Breakdown by Item")
+            st.bar_chart(df_budget.set_index("Item / Topic")["Amount (INR)"])
+            st.dataframe(
+                df_budget[["Item / Topic", "Category", "Formatted Amount", "Approved / Reviewed By", "Status", "Date"]],
+                use_container_width=True,
+                hide_index=True
+            )
+
+    st.markdown("---")
+    st.subheader("⚠️ Automatic Conflict & Guardrail Detector")
+    st.markdown("Clashes, venue double-bookings, and spending guardrails caught automatically across email threads.")
+    conflicts = detect_conflicts_and_clashes()
+    for c in conflicts:
+        icon = "✅" if c["severity"] == "Resolved" else "⚠️"
+        with st.expander(f"{icon} {c['title']} ({c['severity']})", expanded=True):
+            st.markdown(f"**Detected Issue:** {c['issue']}")
+            st.markdown(f"**Resolution / Rule:** {c['resolution']}")
+            st.caption(f"Handled by: {c['resolved_by']} • {format_friendly_date(c['date'])}")
+
+# --- TAB 5: Email Conversations ---
+with tabs[4]:
     st.subheader("Browse Official Email Conversations")
     st.markdown("View complete email chains in chronological order, along with any attached files.")
 
@@ -354,8 +513,8 @@ with tabs[3]:
             if em["attachments"]:
                 st.markdown(f"📎 **Attachments:** `{em['attachments']}`")
 
-# --- TAB 5: System Overview ---
-with tabs[4]:
+# --- TAB 6: System Overview ---
+with tabs[5]:
     st.subheader("System Overview & Health")
     st.markdown("A quick summary of the emails indexed and how accurately the assistant extracts decisions.")
 
