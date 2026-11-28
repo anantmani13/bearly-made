@@ -6,6 +6,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+import importlib
 import streamlit as st
 import pandas as pd
 import json
@@ -16,6 +17,8 @@ from src.rag import AgenticRAG
 from src.verifier import GroundingVerifier
 from src.live_ingest import ingest_live_email
 from src.connectors import InboxSyncConnector
+import src.analytics as _analytics_mod
+importlib.reload(_analytics_mod)
 from src.analytics import (
     highlight_text_html,
     get_morning_briefing,
