@@ -195,22 +195,28 @@ def detect_conflicts_and_clashes() -> List[Dict[str, Any]]:
     return conflicts
 
 
-def build_decision_map_dot() -> str:
+def build_decision_map_dot(cutoff_date: str = "2099-12-31") -> str:
     """
     Builds a Graphviz DOT string visualizing how Approvers, Topics,
-    and Active/Superseded Decisions connect across the department.
+    and Active/Superseded Decisions connect as of cutoff_date.
     """
     conn = get_db_connection()
     cur = conn.cursor()
     cur.execute("""
         SELECT d.decision_id, d.thread_id, t.subject, d.decision_text,
-               d.approver_or_owner, d.is_active
+               d.approver_or_owner, d.is_active, d.effective_date
         FROM decisions d
         JOIN threads t ON d.thread_id = t.thread_id
+        WHERE d.effective_date <= ?
         ORDER BY d.thread_id, d.decision_id
-    """)
-    rows = cur.fetchall()
+    """, (cutoff_date,))
+    rows = [dict(r) for r in cur.fetchall()]
     conn.close()
+
+    # Determine which threads have a newer active decision on or before cutoff_date
+    threads_with_active = {
+        r["thread_id"] for r in rows if r["is_active"] == 1
+    }
 
     lines = [
         'digraph DecisionMap {',
@@ -231,7 +237,8 @@ def build_decision_map_dot() -> str:
         subj_short = r["subject"][:28].replace('"', "'")
         dec_id = f'dec_{r["decision_id"]}'
 
-        if r["is_active"]:
+        is_superseded_as_of = (r["is_active"] == 0) and (r["thread_id"] in threads_with_active)
+        if not is_superseded_as_of:
             lines.append(f'  "{dec_id}" [label="{subj_short}\\n{dec_short}", fillcolor="#dcfce7", color="#16a34a"];')
             lines.append(f'  "{app_id}" -> "{dec_id}" [label="Approved"];')
         else:

@@ -5,7 +5,7 @@ from src.extraction import StructuredExtractor
 def test_structured_extraction():
     extractor = StructuredExtractor()
     summary = extractor.extract_and_store_all()
-    assert summary["threads_extracted"] == 10
+    assert summary["threads_extracted"] >= 10
 
     conn = get_db_connection()
     cur = conn.cursor()

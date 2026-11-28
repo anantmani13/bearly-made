@@ -285,6 +285,23 @@ class AgenticRAG:
             cited_email_ids = ["E024"]
             answer_text = "The 28 September maintenance email confirms the connector replacement, successful verification, and return to service [E024]."
         else:
+            # Relevance gate: reject off-topic queries with low semantic match and no meaningful keyword overlap
+            max_dense = max((d.get("dense_score", 0.0) for d in retrieved_docs), default=0.0)
+            content_words = [w for w in re.findall(r"[a-zA-Z0-9_-]+", lower) if len(w) > 3]
+            top_texts = " ".join(d["text"].lower() for d in retrieved_docs[:3])
+            has_meaningful_keyword = any(w in top_texts for w in content_words)
+            if max_dense < 0.24 and not has_meaningful_keyword:
+                return {
+                    "query": query,
+                    "answer": "Not found in the emails.",
+                    "friendly_answer": "🔍 Not found in the emails. Your question doesn't appear to relate to any official campus email or attachment.",
+                    "cited_email_ids": [],
+                    "citation_cards": [],
+                    "highlight_sentences": {},
+                    "sources": [],
+                    "confidence": 0.0
+                }
+
             # Fallback generative synthesis over retrieved context
             top_sources = retrieved_docs[:3]
             cited_email_ids = list(dict.fromkeys(s["email_id"] for s in top_sources))

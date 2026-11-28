@@ -384,8 +384,8 @@ with tabs[1]:
         st.info(f"No decisions had been made on this topic yet as of **{format_friendly_date(cutoff_date)}**. Try moving the slider forward!")
 
     with st.expander("🕸️ Visual Decision Map (Who Approved What)", expanded=False):
-        st.caption("Green boxes show current active decisions; red dashed boxes show earlier plans that were replaced.")
-        dot_graph = build_decision_map_dot()
+        st.caption(f"Showing decisions as of **{format_friendly_date(cutoff_date) if cutoff_date != '2099-12-31' else 'Latest'}**. Green = Active; Red Dashed = Replaced.")
+        dot_graph = build_decision_map_dot(cutoff_date=cutoff_date)
         st.graphviz_chart(dot_graph, use_container_width=True)
 
 # --- TAB 3: Tasks, Campus Calendar & SLA Turnaround ---
