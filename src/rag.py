@@ -202,11 +202,23 @@ class AgenticRAG:
         """Reloads hybrid search index to include newly synced user emails."""
         self.search_engine = HybridSearchEngine(self.conn)
 
+    def _ensure_fresh_index(self) -> None:
+        """Auto-refreshes index if background sync inserted new emails into SQLite."""
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("SELECT COUNT(*) FROM emails")
+        db_email_count = cur.fetchone()[0]
+        conn.close()
+        indexed_email_count = sum(1 for d in self.search_engine.documents if not d.get("is_attachment"))
+        if db_email_count != indexed_email_count:
+            self.refresh_index()
+
     def answer_query(self, query: str, role: str = "admin", user_id: str = "demo") -> Dict[str, Any]:
         """
         Executes grounded retrieval and synthesizes answers with inline citations.
         Scoped by role and multi-tenant user_id.
         """
+        self._ensure_fresh_index()
         normalized_query = self.normalize_hinglish_query(query)
         lower = normalized_query.lower()
 
@@ -231,10 +243,11 @@ class AgenticRAG:
         # For personal logged-in mailboxes (user_id != 'demo'), use general Gemini/local synthesis
         if user_id != "demo":
             max_dense = max((d.get("dense_score", 0.0) for d in retrieved_docs), default=0.0)
-            content_words = [w for w in re.findall(r"[a-zA-Z0-9_-]+", lower) if len(w) > 3]
-            top_texts = " ".join(d["text"].lower() for d in retrieved_docs[:3])
+            content_words = [w for w in re.findall(r"[a-zA-Z0-9_-]+", lower) if len(w) > 2]
+            top_texts = " ".join(d["text"].lower() for d in retrieved_docs[:4])
             has_meaningful_keyword = any(w in top_texts for w in content_words)
-            if max_dense < 0.22 and not has_meaningful_keyword:
+            is_broad_inbox_query = any(w in lower for w in ("email", "mail", "inbox", "recent", "latest", "summary", "summarize", "update", "message"))
+            if max_dense < 0.16 and not has_meaningful_keyword and not is_broad_inbox_query:
                 return {
                     "query": query,
                     "answer": "Not found in the emails.",

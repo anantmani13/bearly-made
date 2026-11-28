@@ -110,9 +110,11 @@ def sync_gmail_oauth(user_id: str, initial_limit: int = 20) -> Dict[str, Any]:
         profile = service.users().getProfile(userId="me").execute()
         latest_history_id = int(profile.get("historyId", 0))
         last_history_id = int(user_row["last_uid"] or 0)
+        cur.execute("SELECT COUNT(*) FROM emails WHERE user_id = ?", (user_id,))
+        existing_email_count = cur.fetchone()[0]
 
         msg_ids = []
-        if last_history_id > 0:
+        if last_history_id > 0 and existing_email_count > 0:
             try:
                 hist = service.users().history().list(
                     userId="me",

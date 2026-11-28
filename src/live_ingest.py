@@ -59,27 +59,40 @@ def _split_sentences(text: str) -> List[str]:
     return [p.strip() for p in parts if len(p.strip()) > 4]
 
 
+_CACHED_EMBEDDER = None
+_CACHED_BIGRU = None
+
+
+def _get_cached_tagger():
+    global _CACHED_EMBEDDER, _CACHED_BIGRU
+    if _CACHED_EMBEDDER is None:
+        try:
+            _CACHED_EMBEDDER = SentenceTransformer(EMBEDDING_MODEL_NAME, local_files_only=True)
+        except Exception:
+            _CACHED_EMBEDDER = SentenceTransformer(EMBEDDING_MODEL_NAME)
+    if _CACHED_BIGRU is None:
+        model_path = MODELS_DIR / "tagger_bigru.pt"
+        if model_path.exists():
+            model = BiGRUSentenceTagger(
+                input_dim=384,
+                hidden_dim=128,
+                num_layers=2,
+                num_classes=len(SENTENCE_CLASSES),
+                dropout=0.3
+            )
+            model.load_state_dict(torch.load(model_path, map_location="cpu", weights_only=True))
+            model.eval()
+            _CACHED_BIGRU = model
+    return _CACHED_EMBEDDER, _CACHED_BIGRU
+
+
 def _predict_tags_with_bigru(sentences: List[str]) -> List[Tuple[str, float]]:
     """Runs the trained PyTorch 2-layer BiGRU sentence tagger on unseen sentences."""
     if not sentences:
         return []
-    try:
-        embedder = SentenceTransformer(EMBEDDING_MODEL_NAME, local_files_only=True)
-    except Exception:
-        embedder = SentenceTransformer(EMBEDDING_MODEL_NAME)
-
-    embs = embedder.encode(sentences, convert_to_numpy=True)
-    model_path = MODELS_DIR / "tagger_bigru.pt"
-    if model_path.exists():
-        model = BiGRUSentenceTagger(
-            input_dim=384,
-            hidden_dim=128,
-            num_layers=2,
-            num_classes=len(SENTENCE_CLASSES),
-            dropout=0.3
-        )
-        model.load_state_dict(torch.load(model_path, map_location="cpu", weights_only=True))
-        model.eval()
+    embedder, model = _get_cached_tagger()
+    embs = embedder.encode(sentences, convert_to_numpy=True, show_progress_bar=False)
+    if model is not None:
         with torch.no_grad():
             x = torch.tensor(embs, dtype=torch.float32)
             logits = model(x)
