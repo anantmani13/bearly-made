@@ -17,15 +17,24 @@ import src.rag as _rag_mod
 import src.verifier as _verifier_mod
 import src.analytics as _analytics_mod
 import src.realtime_sync as _sync_mod
+import src.gmail_oauth as _gmail_mod
 importlib.reload(_rag_mod)
 importlib.reload(_verifier_mod)
 importlib.reload(_analytics_mod)
 importlib.reload(_sync_mod)
+importlib.reload(_gmail_mod)
 
 from src.rag import AgenticRAG
 from src.verifier import GroundingVerifier
 from src.live_ingest import ingest_live_email
 from src.connectors import InboxSyncConnector
+from src.gmail_oauth import (
+    has_google_credentials_file,
+    login_with_google,
+    sync_gmail_oauth,
+    start_gmail_poller,
+    stop_gmail_poller,
+)
 from src.realtime_sync import (
     infer_imap_host,
     register_and_verify_user,
@@ -157,67 +166,92 @@ st.sidebar.caption("Find decisions, approvals, and pending tasks from official e
 
 workspace_mode = st.sidebar.radio(
     "📬 Mailbox Mode",
-    options=["🎓 Demo Campus Sandbox", "🔐 My Real-Time Mailbox (IMAP)"],
+    options=["🎓 Demo Campus Sandbox", "🔵 Sign in with Google (Gmail)", "🔐 Connect via IMAP"],
     index=0
 )
 
 active_user_id = "demo"
+if "logged_in_user_id" not in st.session_state:
+    st.session_state["logged_in_user_id"] = None
 
-if workspace_mode == "🔐 My Real-Time Mailbox (IMAP)":
-    if "logged_in_user_id" not in st.session_state:
-        st.session_state["logged_in_user_id"] = None
-
+if workspace_mode in ("🔵 Sign in with Google (Gmail)", "🔐 Connect via IMAP"):
     if not st.session_state["logged_in_user_id"]:
-        with st.sidebar.form("imap_login_form"):
-            st.markdown("#### Connect Your Email")
-            login_email = st.text_input("Email Address", placeholder="you@gmail.com")
-            login_pw = st.text_input("App Password", type="password", help="For Gmail with 2FA, generate a 16-character App Password in Google Account Security.")
-            login_host = st.text_input("IMAP Server (optional)", placeholder="Auto-detected (e.g. imap.gmail.com)")
-            submit_login = st.form_submit_button("🔗 Connect & Start Real-Time Sync", type="primary")
-
-        if submit_login:
-            if not login_email or not login_pw:
-                st.sidebar.error("Please enter both email and App Password.")
-            else:
-                with st.spinner("Verifying IMAP login & syncing your latest emails..."):
-                    reg = register_and_verify_user(
-                        email_addr=login_email,
-                        app_password=login_pw,
-                        imap_host=login_host or None
-                    )
+        if workspace_mode == "🔵 Sign in with Google (Gmail)":
+            if has_google_credentials_file():
+                if st.sidebar.button("🔵 Sign in with Google", type="primary", use_container_width=True):
+                    with st.spinner("Opening Google login in your browser..."):
+                        reg = login_with_google()
                     if reg["success"]:
                         uid = reg["user_id"]
                         st.session_state["logged_in_user_id"] = uid
-                        sync_res = sync_user_mailbox(uid, initial_limit=20)
-                        start_background_poller(uid, interval_sec=30)
-                        rag_engine.refresh_index()
-                        st.sidebar.success(f"{reg['message']} ({sync_res['new_emails']} emails synced)")
+                        with st.spinner("Syncing your Gmail inbox..."):
+                            sres = sync_gmail_oauth(uid, initial_limit=20)
+                            start_gmail_poller(uid, interval_sec=25)
+                            rag_engine.refresh_index()
+                        st.sidebar.success(f"{reg['message']} ({sres['new_emails']} emails synced)")
                         st.rerun()
                     else:
                         st.sidebar.error(reg["message"])
+            else:
+                st.sidebar.warning("`credentials.json` not found in project root.")
+                st.sidebar.caption("Download your OAuth 2.0 **Desktop app** client JSON from Google Cloud Console and save it as `credentials.json` in the project folder.")
+        else:
+            with st.sidebar.form("imap_login_form"):
+                st.markdown("#### Connect Your Email")
+                login_email = st.text_input("Email Address", placeholder="you@gmail.com")
+                login_pw = st.text_input("App Password", type="password", help="For Gmail with 2FA, generate a 16-character App Password in Google Account Security.")
+                login_host = st.text_input("IMAP Server (optional)", placeholder="Auto-detected (e.g. imap.gmail.com)")
+                submit_login = st.form_submit_button("🔗 Connect & Start Real-Time Sync", type="primary")
+
+            if submit_login:
+                if not login_email or not login_pw:
+                    st.sidebar.error("Please enter both email and App Password.")
+                else:
+                    with st.spinner("Verifying IMAP login & syncing your latest emails..."):
+                        reg = register_and_verify_user(
+                            email_addr=login_email,
+                            app_password=login_pw,
+                            imap_host=login_host or None
+                        )
+                        if reg["success"]:
+                            uid = reg["user_id"]
+                            st.session_state["logged_in_user_id"] = uid
+                            sync_res = sync_user_mailbox(uid, initial_limit=20)
+                            start_background_poller(uid, interval_sec=30)
+                            rag_engine.refresh_index()
+                            st.sidebar.success(f"{reg['message']} ({sync_res['new_emails']} emails synced)")
+                            st.rerun()
+                        else:
+                            st.sidebar.error(reg["message"])
     else:
         uid = st.session_state["logged_in_user_id"]
         active_user_id = uid
         ustatus = get_user_status(uid)
         if ustatus:
-            if not is_poller_running(uid):
+            is_gmail = ustatus["imap_host"] == "gmail_oauth"
+            if is_gmail:
+                start_gmail_poller(uid, interval_sec=25)
+            elif not is_poller_running(uid):
                 start_background_poller(uid, interval_sec=30)
+
             st.sidebar.success(f"🟢 **Real-Time Tracking Active**\n\n📧 `{ustatus['email']}`\n\nLast Sync: `{ustatus['last_sync_at'] or 'Just now'}`")
             c_sync, c_out = st.sidebar.columns(2)
             with c_sync:
                 if st.button("🔄 Sync Now"):
                     with st.spinner("Checking inbox..."):
-                        sres = sync_user_mailbox(uid, initial_limit=20)
+                        sres = sync_gmail_oauth(uid, initial_limit=20) if is_gmail else sync_user_mailbox(uid, initial_limit=20)
                         rag_engine.refresh_index()
                     st.sidebar.info(sres["message"])
                     st.rerun()
             with c_out:
                 if st.button("🚪 Log Out"):
+                    stop_gmail_poller(uid)
                     stop_background_poller(uid)
                     st.session_state["logged_in_user_id"] = None
                     st.rerun()
 
             if st.sidebar.button("🗑️ Disconnect & Wipe My Data"):
+                stop_gmail_poller(uid)
                 wipe_user_data(uid)
                 rag_engine.refresh_index()
                 st.session_state["logged_in_user_id"] = None
@@ -266,8 +300,8 @@ if stalled_threads:
 else:
     st.sidebar.success("All conversations are up to date!")
 
-if workspace_mode == "🔐 My Real-Time Mailbox (IMAP)" and active_user_id == "demo":
-    st.info("👈 Enter your email and App Password in the left sidebar to connect your personal mailbox for real-time AI tracking, or switch back to **🎓 Demo Campus Sandbox**.")
+if workspace_mode in ("🔵 Sign in with Google (Gmail)", "🔐 Connect via IMAP") and active_user_id == "demo":
+    st.info("👈 Sign in using the left sidebar to connect your personal mailbox for real-time AI tracking, or switch back to **🎓 Demo Campus Sandbox**.")
 
 # --- MAIN NAVIGATION ---
 tabs = st.tabs([
