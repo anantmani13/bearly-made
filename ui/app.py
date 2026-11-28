@@ -13,6 +13,10 @@ import json
 from datetime import datetime
 from src.config import SENTENCE_CLASSES
 from src.database import get_db_connection
+import src.rag as _rag_mod
+import src.verifier as _verifier_mod
+importlib.reload(_rag_mod)
+importlib.reload(_verifier_mod)
 from src.rag import AgenticRAG
 from src.verifier import GroundingVerifier
 from src.live_ingest import ingest_live_email
@@ -39,14 +43,14 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Initialize engines
+# Initialize engines (version bump invalidates stale Streamlit cache on code updates)
 @st.cache_resource
-def load_engines():
+def load_engines(_version: str = "v3"):
     rag = AgenticRAG()
     ver = GroundingVerifier()
     return rag, ver
 
-rag_engine, verifier = load_engines()
+rag_engine, verifier = load_engines("v3")
 
 # Clean, modern styling
 st.markdown("""
