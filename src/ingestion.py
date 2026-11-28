@@ -182,14 +182,14 @@ def ingest_data(
     # 3. Compute MAE & MSE error metrics on thread vector dispersion
     thread_metrics = compute_thread_embedding_metrics(emails_to_insert)
 
-    # 4. Insert into SQLite
+    # 4. Insert into SQLite (only reset 'demo' data; preserve logged-in users' synced mail)
     cur.execute("PRAGMA foreign_keys = OFF;")
-    cur.execute("DELETE FROM threads;")
-    cur.execute("DELETE FROM attachments;")
-    cur.execute("DELETE FROM sentences;")
-    cur.execute("DELETE FROM decisions;")
-    cur.execute("DELETE FROM action_items;")
-    cur.execute("DELETE FROM emails;")
+    cur.execute("DELETE FROM threads WHERE COALESCE(user_id, 'demo') = 'demo';")
+    cur.execute("DELETE FROM attachments WHERE email_id IN (SELECT email_id FROM emails WHERE COALESCE(user_id, 'demo') = 'demo');")
+    cur.execute("DELETE FROM sentences WHERE COALESCE(user_id, 'demo') = 'demo';")
+    cur.execute("DELETE FROM decisions WHERE COALESCE(user_id, 'demo') = 'demo';")
+    cur.execute("DELETE FROM action_items WHERE COALESCE(user_id, 'demo') = 'demo';")
+    cur.execute("DELETE FROM emails WHERE COALESCE(user_id, 'demo') = 'demo';")
     cur.execute("PRAGMA foreign_keys = ON;")
 
     for em in emails_to_insert:

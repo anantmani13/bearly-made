@@ -47,11 +47,11 @@ def generate_labeled_dataset(db_conn=None) -> Path:
     """Extracts all sentences from SQLite emails, labels them, and saves to CSV & database."""
     conn = db_conn or get_db_connection()
     cur = conn.cursor()
-    cur.execute("SELECT email_id, thread_id, cleaned_body FROM emails ORDER BY timestamp ASC")
+    cur.execute("SELECT email_id, thread_id, cleaned_body FROM emails WHERE COALESCE(user_id, 'demo') = 'demo' ORDER BY timestamp ASC")
     emails = cur.fetchall()
 
     labeled_rows = []
-    cur.execute("DELETE FROM sentences;")
+    cur.execute("DELETE FROM sentences WHERE COALESCE(user_id, 'demo') = 'demo';")
 
     for em in emails:
         e_id = em["email_id"]

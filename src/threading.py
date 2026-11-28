@@ -26,6 +26,7 @@ class ThreadManager:
                    timestamp, body, in_reply_to, attachments, cleaned_body,
                    is_root, has_parent, security_level
             FROM emails
+            WHERE COALESCE(user_id, 'demo') = 'demo'
             ORDER BY timestamp ASC
         """)
         return [dict(row) for row in cur.fetchall()]
@@ -131,7 +132,7 @@ class ThreadManager:
         topics = self.cluster_topics(threads)
 
         cur = self.conn.cursor()
-        cur.execute("DELETE FROM threads;")
+        cur.execute("DELETE FROM threads WHERE COALESCE(user_id, 'demo') = 'demo';")
 
         summary_records = []
         for t_id, members in threads.items():

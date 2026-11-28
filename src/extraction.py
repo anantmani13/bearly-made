@@ -366,11 +366,11 @@ class StructuredExtractor:
     def extract_and_store_all(self) -> Dict[str, Any]:
         """Runs extraction across all threads and updates the SQLite database."""
         cur = self.conn.cursor()
-        cur.execute("SELECT thread_id FROM threads ORDER BY thread_id ASC")
+        cur.execute("SELECT thread_id FROM threads WHERE COALESCE(user_id, 'demo') = 'demo' ORDER BY thread_id ASC")
         thread_ids = [r["thread_id"] for r in cur.fetchall()]
 
-        cur.execute("DELETE FROM decisions;")
-        cur.execute("DELETE FROM action_items;")
+        cur.execute("DELETE FROM decisions WHERE COALESCE(user_id, 'demo') = 'demo';")
+        cur.execute("DELETE FROM action_items WHERE COALESCE(user_id, 'demo') = 'demo';")
 
         results = {}
         for t_id in thread_ids:

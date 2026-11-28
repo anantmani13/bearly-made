@@ -15,7 +15,7 @@ def test_ingestion_and_root_encoding():
     cur = conn.cursor()
 
     # Check root emails OHE
-    cur.execute("SELECT email_id, is_root, has_parent, root_encoding_ohe, in_reply_to FROM emails WHERE is_root = 1")
+    cur.execute("SELECT email_id, is_root, has_parent, root_encoding_ohe, in_reply_to FROM emails WHERE is_root = 1 AND COALESCE(user_id, 'demo') = 'demo'")
     roots = cur.fetchall()
     assert len(roots) == 10
     for r in roots:

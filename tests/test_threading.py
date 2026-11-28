@@ -12,7 +12,7 @@ def test_threading_and_topic_clustering():
 
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("SELECT * FROM threads ORDER BY thread_id ASC")
+    cur.execute("SELECT * FROM threads WHERE COALESCE(user_id, 'demo') = 'demo' ORDER BY thread_id ASC")
     rows = cur.fetchall()
     assert len(rows) == 10
 

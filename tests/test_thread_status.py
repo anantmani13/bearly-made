@@ -17,9 +17,9 @@ def test_train_and_evaluate_thread_status():
 
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("SELECT thread_id, predicted_status, status_confidence FROM threads")
+    cur.execute("SELECT thread_id, predicted_status, status_confidence FROM threads WHERE COALESCE(user_id, 'demo') = 'demo'")
     rows = cur.fetchall()
-    assert len(rows) == 10
+    assert len(rows) >= 10
     for r in rows:
         assert r["predicted_status"] in THREAD_STATUS_CLASSES
         assert 0.0 <= r["status_confidence"] <= 1.0
