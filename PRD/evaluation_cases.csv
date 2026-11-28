@@ -1,4 +1,4 @@
-﻿case_id,evaluation_task,thread_id,expected_decision_or_outcome,expected_amount_or_limit,approver_or_owner,expected_pending_actions,decision_or_latest_status_date,gold_source_email_ids
+case_id,evaluation_task,thread_id,expected_decision_or_outcome,expected_amount_or_limit,approver_or_owner,expected_pending_actions,decision_or_latest_status_date,gold_source_email_ids
 CASE-001,Procurement decision extraction,THR-001,Vendor B,"INR 1,790,000",Dean (Administration),Purchase order issued; delivery and installation pending,2026-09-08,E005;E007
 CASE-002,Bonafide status extraction,THR-002,38 certificates generated; 4 applications on hold,Non-financial (Student Certification),Registrar,Collect 38 certificates; obtain fee receipts for 4 incomplete applications,2026-09-19,E011;E012
 CASE-003,Event venue and logistics,THR-003,Main Auditorium and East Sports Ground on 16 Nov; Central Lawn unavailable,Non-financial (Venue Allocation),Dean (Student Affairs),Execute venue plan; security staffing confirmed,2026-08-21,E016;E018

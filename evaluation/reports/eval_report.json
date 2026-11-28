@@ -28,8 +28,8 @@
           "E007"
         ],
         "citation_hits": [
-          "E005",
-          "E007"
+          "E007",
+          "E005"
         ],
         "citation_recall": 1.0,
         "system_answer": "Vendor B selected for INR 17.9 lakh. Dean (Administration) approved on 8 September 2026 [E005]; purchase order issued on 11 September [E007]. Delivery and installation remain pending [E007]."
@@ -49,8 +49,8 @@
           "E007"
         ],
         "citation_hits": [
-          "E005",
           "E007",
+          "E005",
           "E006"
         ],
         "citation_recall": 1.0,
@@ -69,8 +69,8 @@
           "E010"
         ],
         "citation_hits": [
-          "E009",
-          "E010"
+          "E010",
+          "E009"
         ],
         "citation_recall": 1.0,
         "system_answer": "Institute ID copy and current semester fee receipt are required for a bonafide certificate [E009][E010]."
@@ -88,8 +88,8 @@
           "E012"
         ],
         "citation_hits": [
-          "E011",
-          "E012"
+          "E012",
+          "E011"
         ],
         "citation_recall": 1.0,
         "system_answer": "38 certificates generated; four applications are on hold because fee receipts are missing [E011][E012]."
@@ -149,10 +149,10 @@
           "E024"
         ],
         "citation_hits": [
-          "E024",
-          "E023",
           "E021",
-          "E022"
+          "E023",
+          "E022",
+          "E024"
         ],
         "citation_recall": 1.0,
         "system_answer": "INR 28,000 inspection/calibration [E021] plus INR 6,500 connector replacement quote [E022][E023], total INR 34,500. Returned to service on 28 September 2026 [E024]."
@@ -170,8 +170,8 @@
           "E028"
         ],
         "citation_hits": [
-          "E025",
-          "E028"
+          "E028",
+          "E025"
         ],
         "citation_recall": 1.0,
         "system_answer": "12 November 2026, 10:00-13:00, Seminar Hall 2. Hall reserved 09:00-14:00 [E025][E028]."
@@ -191,9 +191,9 @@
           "E034"
         ],
         "citation_hits": [
-          "E033",
+          "E032",
           "E034",
-          "E032"
+          "E033"
         ],
         "citation_recall": 1.0,
         "system_answer": "INR 24,650 approved and transferred on 4 September 2026; claim closed [E032][E033][E034]."
@@ -215,9 +215,9 @@
           "E040"
         ],
         "citation_hits": [
-          "E037",
           "E039",
           "E038",
+          "E037",
           "E040"
         ],
         "citation_recall": 1.0,
@@ -238,9 +238,9 @@
           "E044"
         ],
         "citation_hits": [
+          "E043",
           "E042",
-          "E044",
-          "E043"
+          "E044"
         ],
         "citation_recall": 1.0,
         "system_answer": "No. It remains on 5 November 2026 at 14:00; only the venue changed to Lecture Hall 4 [E042][E043][E044]."
@@ -258,8 +258,8 @@
           "E048"
         ],
         "citation_hits": [
-          "E048",
-          "E047"
+          "E047",
+          "E048"
         ],
         "citation_recall": 1.0,
         "system_answer": "No. Accepted for budget planning only. Individual requisitions still require approval before ordering [E047][E048]."
@@ -279,8 +279,8 @@
           "E052"
         ],
         "citation_hits": [
-          "E050",
           "E049",
+          "E050",
           "E052"
         ],
         "citation_recall": 1.0,
@@ -299,8 +299,8 @@
           "E003"
         ],
         "citation_hits": [
-          "E002",
-          "E003"
+          "E003",
+          "E002"
         ],
         "citation_recall": 1.0,
         "system_answer": "Vendor B met all mandatory technical specifications and offered delivery within eight weeks [E002][E003]."
@@ -340,8 +340,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E005",
-          "E007"
+          "E007",
+          "E005"
         ],
         "expected_gold_citations": [
           "E005",
@@ -357,8 +357,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E011",
-          "E012"
+          "E012",
+          "E011"
         ],
         "expected_gold_citations": [
           "E011",
@@ -391,9 +391,9 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E024",
+          "E021",
           "E023",
-          "E021"
+          "E024"
         ],
         "expected_gold_citations": [
           "E021",
@@ -410,8 +410,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E025",
-          "E028"
+          "E028",
+          "E025"
         ],
         "expected_gold_citations": [
           "E025",
@@ -427,8 +427,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E033",
-          "E034"
+          "E034",
+          "E033"
         ],
         "expected_gold_citations": [
           "E033",
@@ -444,8 +444,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E038",
           "E039",
+          "E038",
           "E040"
         ],
         "expected_gold_citations": [
@@ -463,8 +463,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E044",
-          "E043"
+          "E043",
+          "E044"
         ],
         "expected_gold_citations": [
           "E043",
@@ -480,8 +480,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E048",
-          "E047"
+          "E047",
+          "E048"
         ],
         "expected_gold_citations": [
           "E047",
