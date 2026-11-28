@@ -25,9 +25,9 @@ def highlight_text_html(raw_text: str, highlight_sentences: List[str]) -> str:
     return escaped.replace("\n", "<br>")
 
 
-def get_morning_briefing(role: str = "admin") -> Dict[str, Any]:
+def get_morning_briefing(role: str = "admin", user_id: str = "demo") -> Dict[str, Any]:
     """
-    Generates an executive daily briefing tailored to the user's RBAC role:
+    Generates an executive daily briefing tailored to the user's RBAC role and user_id:
     - Needs attention / awaiting approval
     - Pending tasks
     - Recently completed items
@@ -41,12 +41,13 @@ def get_morning_briefing(role: str = "admin") -> Dict[str, Any]:
                MAX(e.security_level) as max_sec
         FROM threads t
         JOIN emails e ON t.thread_id = e.thread_id
+        WHERE COALESCE(t.user_id, 'demo') = ?
         GROUP BY t.thread_id
-    """)
+    """, (user_id,))
     threads = [dict(r) for r in cur.fetchall()]
 
     # Filter threads by RBAC: include if at least one email in thread is accessible
-    cur.execute("SELECT DISTINCT thread_id, security_level FROM emails")
+    cur.execute("SELECT DISTINCT thread_id, security_level FROM emails WHERE COALESCE(user_id, 'demo') = ?", (user_id,))
     thread_secs: Dict[str, set] = {}
     for r in cur.fetchall():
         thread_secs.setdefault(r["thread_id"], set()).add(r["security_level"])
@@ -64,8 +65,8 @@ def get_morning_briefing(role: str = "admin") -> Dict[str, Any]:
         SELECT a.*, t.subject as thread_subject
         FROM action_items a
         LEFT JOIN threads t ON a.thread_id = t.thread_id
-        WHERE a.status = 'PENDING'
-    """)
+        WHERE a.status = 'PENDING' AND COALESCE(a.user_id, 'demo') = ?
+    """, (user_id,))
     pending_actions = [
         dict(r) for r in cur.fetchall()
         if r["thread_id"] in accessible_ids
@@ -80,10 +81,10 @@ def get_morning_briefing(role: str = "admin") -> Dict[str, Any]:
     }
 
 
-def get_budget_breakdown(role: str = "admin") -> Dict[str, Any]:
+def get_budget_breakdown(role: str = "admin", user_id: str = "demo") -> Dict[str, Any]:
     """
     Aggregates approved and planned financial commitments from extracted decisions,
-    respecting role-based access control.
+    respecting role-based access control and user_id isolation.
     """
     if role.lower() == "student":
         return {"restricted": True, "items": [], "total_committed": 0, "total_planned": 0}
@@ -95,8 +96,8 @@ def get_budget_breakdown(role: str = "admin") -> Dict[str, Any]:
                d.approver_or_owner, d.status, d.effective_date
         FROM decisions d
         JOIN threads t ON d.thread_id = t.thread_id
-        WHERE d.is_active = 1
-    """)
+        WHERE d.is_active = 1 AND COALESCE(d.user_id, 'demo') = ?
+    """, (user_id,))
     rows = [dict(r) for r in cur.fetchall()]
     conn.close()
 
@@ -195,10 +196,10 @@ def detect_conflicts_and_clashes() -> List[Dict[str, Any]]:
     return conflicts
 
 
-def build_decision_map_dot(cutoff_date: str = "2099-12-31") -> str:
+def build_decision_map_dot(cutoff_date: str = "2099-12-31", user_id: str = "demo") -> str:
     """
     Builds a Graphviz DOT string visualizing how Approvers, Topics,
-    and Active/Superseded Decisions connect as of cutoff_date.
+    and Active/Superseded Decisions connect as of cutoff_date for user_id.
     """
     conn = get_db_connection()
     cur = conn.cursor()
@@ -207,9 +208,9 @@ def build_decision_map_dot(cutoff_date: str = "2099-12-31") -> str:
                d.approver_or_owner, d.is_active, d.effective_date
         FROM decisions d
         JOIN threads t ON d.thread_id = t.thread_id
-        WHERE d.effective_date <= ?
+        WHERE d.effective_date <= ? AND COALESCE(d.user_id, 'demo') = ?
         ORDER BY d.thread_id, d.decision_id
-    """, (cutoff_date,))
+    """, (cutoff_date, user_id))
     rows = [dict(r) for r in cur.fetchall()]
     conn.close()
 
@@ -249,7 +250,7 @@ def build_decision_map_dot(cutoff_date: str = "2099-12-31") -> str:
     return "\n".join(lines)
 
 
-def generate_audit_report_markdown(role: str = "admin") -> str:
+def generate_audit_report_markdown(role: str = "admin", user_id: str = "demo") -> str:
     """
     Generates a clean, formatted Markdown summary report of all authorized
     decisions, budgets, and pending tasks for audit or meeting minutes.
@@ -258,7 +259,7 @@ def generate_audit_report_markdown(role: str = "admin") -> str:
     cur = conn.cursor()
     allowed_levels = set(AccessControlManager.get_allowed_security_levels(role))
 
-    cur.execute("SELECT DISTINCT thread_id, security_level FROM emails")
+    cur.execute("SELECT DISTINCT thread_id, security_level FROM emails WHERE COALESCE(user_id, 'demo') = ?", (user_id,))
     thread_secs: Dict[str, set] = {}
     for r in cur.fetchall():
         thread_secs.setdefault(r["thread_id"], set()).add(r["security_level"])
@@ -267,9 +268,9 @@ def generate_audit_report_markdown(role: str = "admin") -> str:
         SELECT d.*, t.subject, t.topic
         FROM decisions d
         JOIN threads t ON d.thread_id = t.thread_id
-        WHERE d.is_active = 1
+        WHERE d.is_active = 1 AND COALESCE(d.user_id, 'demo') = ?
         ORDER BY d.effective_date DESC
-    """)
+    """, (user_id,))
     decisions = [
         dict(r) for r in cur.fetchall()
         if thread_secs.get(r["thread_id"], set()) & allowed_levels
@@ -279,8 +280,8 @@ def generate_audit_report_markdown(role: str = "admin") -> str:
         SELECT a.*, t.subject
         FROM action_items a
         JOIN threads t ON a.thread_id = t.thread_id
-        WHERE a.status = 'PENDING'
-    """)
+        WHERE a.status = 'PENDING' AND COALESCE(a.user_id, 'demo') = ?
+    """, (user_id,))
     pending = [
         dict(r) for r in cur.fetchall()
         if thread_secs.get(r["thread_id"], set()) & allowed_levels
@@ -436,7 +437,7 @@ def get_campus_calendar_events() -> List[Dict[str, Any]]:
     return sorted(events, key=lambda x: x["Date"])
 
 
-def get_sla_turnaround_metrics() -> List[Dict[str, Any]]:
+def get_sla_turnaround_metrics(user_id: str = "demo") -> List[Dict[str, Any]]:
     """
     Measures turnaround time (in days) between initial request email and latest update
     across each conversation thread, identifying approval bottlenecks.
@@ -446,8 +447,9 @@ def get_sla_turnaround_metrics() -> List[Dict[str, Any]]:
     cur.execute("""
         SELECT thread_id, subject, start_time, last_time, predicted_status, email_count
         FROM threads
+        WHERE COALESCE(user_id, 'demo') = ?
         ORDER BY start_time ASC
-    """)
+    """, (user_id,))
     rows = cur.fetchall()
     conn.close()
 

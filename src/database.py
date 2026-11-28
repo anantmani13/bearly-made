@@ -104,6 +104,18 @@ def init_db(db_path: Optional[Path] = None) -> None:
         attributes_json TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS users (
+        user_id TEXT PRIMARY KEY,
+        email TEXT UNIQUE NOT NULL,
+        imap_host TEXT NOT NULL,
+        imap_port INTEGER NOT NULL DEFAULT 993,
+        encrypted_password TEXT NOT NULL,
+        last_uid INTEGER NOT NULL DEFAULT 0,
+        sync_status TEXT NOT NULL DEFAULT 'idle',
+        last_sync_at TEXT,
+        created_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS kg_edges (
         edge_id INTEGER PRIMARY KEY AUTOINCREMENT,
         source_node TEXT NOT NULL,
@@ -116,6 +128,13 @@ def init_db(db_path: Optional[Path] = None) -> None:
         FOREIGN KEY(target_node) REFERENCES kg_nodes(node_id)
     );
     """)
+
+    # Safe multi-tenant migration for existing SQLite databases
+    for table in ("emails", "threads", "sentences", "decisions", "action_items"):
+        cur.execute(f"PRAGMA table_info({table});")
+        cols = {r[1] for r in cur.fetchall()}
+        if "user_id" not in cols:
+            cur.execute(f"ALTER TABLE {table} ADD COLUMN user_id TEXT NOT NULL DEFAULT 'demo';")
 
     conn.commit()
     conn.close()

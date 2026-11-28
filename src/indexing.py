@@ -36,7 +36,7 @@ class HybridSearchEngine:
         # 1. Index Emails
         cur.execute("""
             SELECT email_id, thread_id, sender, recipients, subject, timestamp,
-                   cleaned_body, security_level
+                   cleaned_body, security_level, COALESCE(user_id, 'demo') AS user_id
             FROM emails
             ORDER BY timestamp ASC
         """)
@@ -50,13 +50,15 @@ class HybridSearchEngine:
                 "text": doc_text,
                 "raw_body": em["cleaned_body"],
                 "security_level": em["security_level"],
+                "user_id": em["user_id"],
                 "is_attachment": False,
                 "filename": None
             })
 
         # 2. Index Attachments
         cur.execute("""
-            SELECT a.filename, a.file_type, a.raw_content, a.email_id, e.thread_id, e.security_level
+            SELECT a.filename, a.file_type, a.raw_content, a.email_id, e.thread_id, e.security_level,
+                   COALESCE(e.user_id, 'demo') AS user_id
             FROM attachments a
             JOIN emails e ON a.email_id = e.email_id
         """)
@@ -70,6 +72,7 @@ class HybridSearchEngine:
                 "text": doc_text,
                 "raw_body": att["raw_content"],
                 "security_level": att["security_level"],
+                "user_id": att["user_id"],
                 "is_attachment": True,
                 "filename": att["filename"]
             })
@@ -88,16 +91,17 @@ class HybridSearchEngine:
         norms[norms == 0] = 1.0
         self.doc_embeddings = self.doc_embeddings / norms
 
-    def hybrid_search(self, query: str, top_k: int = 5, role: str = "admin") -> List[Dict[str, Any]]:
+    def hybrid_search(self, query: str, top_k: int = 5, role: str = "admin", user_id: str = "demo") -> List[Dict[str, Any]]:
         """
-        Executes pre-retrieval RBAC filtering followed by Reciprocal Rank Fusion of BM25 and Dense search.
+        Executes pre-retrieval RBAC & multi-tenant user_id filtering followed by
+        Reciprocal Rank Fusion of BM25 and Dense search.
         """
         allowed_security = ROLE_PERMISSIONS.get(role.lower(), ["public"])
 
-        # Eligible candidate indices matching role permissions
+        # Eligible candidate indices matching role permissions and tenant user_id
         eligible_indices = [
             i for i, doc in enumerate(self.documents)
-            if doc["security_level"] in allowed_security
+            if doc["security_level"] in allowed_security and doc.get("user_id", "demo") == user_id
         ]
 
         if not eligible_indices:

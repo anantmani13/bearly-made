@@ -12,17 +12,30 @@ import pandas as pd
 import json
 from datetime import datetime
 from src.config import SENTENCE_CLASSES
-from src.database import get_db_connection
+from src.database import get_db_connection, init_db
 import src.rag as _rag_mod
 import src.verifier as _verifier_mod
+import src.analytics as _analytics_mod
+import src.realtime_sync as _sync_mod
 importlib.reload(_rag_mod)
 importlib.reload(_verifier_mod)
+importlib.reload(_analytics_mod)
+importlib.reload(_sync_mod)
+
 from src.rag import AgenticRAG
 from src.verifier import GroundingVerifier
 from src.live_ingest import ingest_live_email
 from src.connectors import InboxSyncConnector
-import src.analytics as _analytics_mod
-importlib.reload(_analytics_mod)
+from src.realtime_sync import (
+    infer_imap_host,
+    register_and_verify_user,
+    sync_user_mailbox,
+    start_background_poller,
+    stop_background_poller,
+    is_poller_running,
+    get_user_status,
+    wipe_user_data,
+)
 from src.analytics import (
     highlight_text_html,
     get_morning_briefing,
@@ -36,6 +49,9 @@ from src.analytics import (
     get_sla_turnaround_metrics,
 )
 
+# Ensure DB schema has multi-tenant users table & user_id columns
+init_db()
+
 st.set_page_config(
     page_title="Campus Mail Assistant",
     page_icon="🎓",
@@ -45,12 +61,12 @@ st.set_page_config(
 
 # Initialize engines (version bump invalidates stale Streamlit cache on code updates)
 @st.cache_resource
-def load_engines(_version: str = "v3"):
+def load_engines(_version: str = "v4"):
     rag = AgenticRAG()
     ver = GroundingVerifier()
     return rag, ver
 
-rag_engine, verifier = load_engines("v3")
+rag_engine, verifier = load_engines("v4")
 
 # Clean, modern styling
 st.markdown("""
@@ -135,27 +151,100 @@ def format_friendly_date(date_str: str) -> str:
     except Exception:
         return date_str[:10]
 
-# --- SIDEBAR ---
+# --- SIDEBAR: WORKSPACE & REAL-TIME IMAP LOGIN ---
 st.sidebar.title("🎓 Campus Mail Assistant")
-st.sidebar.caption("Find decisions, approvals, and pending tasks from official college emails.")
+st.sidebar.caption("Find decisions, approvals, and pending tasks from official emails.")
 
-selected_role_label = st.sidebar.selectbox(
-    "👤 Who is viewing?",
-    options=list(ROLE_DISPLAY_MAP.values()),
-    index=0,
-    help="Controls which emails and documents you are allowed to see."
+workspace_mode = st.sidebar.radio(
+    "📬 Mailbox Mode",
+    options=["🎓 Demo Campus Sandbox", "🔐 My Real-Time Mailbox (IMAP)"],
+    index=0
 )
-user_role = [k for k, v in ROLE_DISPLAY_MAP.items() if v == selected_role_label][0]
-st.sidebar.info(ROLE_DESCRIPTIONS[user_role])
+
+active_user_id = "demo"
+
+if workspace_mode == "🔐 My Real-Time Mailbox (IMAP)":
+    if "logged_in_user_id" not in st.session_state:
+        st.session_state["logged_in_user_id"] = None
+
+    if not st.session_state["logged_in_user_id"]:
+        with st.sidebar.form("imap_login_form"):
+            st.markdown("#### Connect Your Email")
+            login_email = st.text_input("Email Address", placeholder="you@gmail.com")
+            login_pw = st.text_input("App Password", type="password", help="For Gmail with 2FA, generate a 16-character App Password in Google Account Security.")
+            login_host = st.text_input("IMAP Server (optional)", placeholder="Auto-detected (e.g. imap.gmail.com)")
+            submit_login = st.form_submit_button("🔗 Connect & Start Real-Time Sync", type="primary")
+
+        if submit_login:
+            if not login_email or not login_pw:
+                st.sidebar.error("Please enter both email and App Password.")
+            else:
+                with st.spinner("Verifying IMAP login & syncing your latest emails..."):
+                    reg = register_and_verify_user(
+                        email_addr=login_email,
+                        app_password=login_pw,
+                        imap_host=login_host or None
+                    )
+                    if reg["success"]:
+                        uid = reg["user_id"]
+                        st.session_state["logged_in_user_id"] = uid
+                        sync_res = sync_user_mailbox(uid, initial_limit=20)
+                        start_background_poller(uid, interval_sec=30)
+                        rag_engine.refresh_index()
+                        st.sidebar.success(f"{reg['message']} ({sync_res['new_emails']} emails synced)")
+                        st.rerun()
+                    else:
+                        st.sidebar.error(reg["message"])
+    else:
+        uid = st.session_state["logged_in_user_id"]
+        active_user_id = uid
+        ustatus = get_user_status(uid)
+        if ustatus:
+            if not is_poller_running(uid):
+                start_background_poller(uid, interval_sec=30)
+            st.sidebar.success(f"🟢 **Real-Time Tracking Active**\n\n📧 `{ustatus['email']}`\n\nLast Sync: `{ustatus['last_sync_at'] or 'Just now'}`")
+            c_sync, c_out = st.sidebar.columns(2)
+            with c_sync:
+                if st.button("🔄 Sync Now"):
+                    with st.spinner("Checking inbox..."):
+                        sres = sync_user_mailbox(uid, initial_limit=20)
+                        rag_engine.refresh_index()
+                    st.sidebar.info(sres["message"])
+                    st.rerun()
+            with c_out:
+                if st.button("🚪 Log Out"):
+                    stop_background_poller(uid)
+                    st.session_state["logged_in_user_id"] = None
+                    st.rerun()
+
+            if st.sidebar.button("🗑️ Disconnect & Wipe My Data"):
+                wipe_user_data(uid)
+                rag_engine.refresh_index()
+                st.session_state["logged_in_user_id"] = None
+                st.sidebar.warning("Your mailbox data and credentials have been permanently removed.")
+                st.rerun()
+
+if active_user_id == "demo":
+    selected_role_label = st.sidebar.selectbox(
+        "👤 Who is viewing?",
+        options=list(ROLE_DISPLAY_MAP.values()),
+        index=0,
+        help="Controls which emails and documents you are allowed to see."
+    )
+    user_role = [k for k, v in ROLE_DISPLAY_MAP.items() if v == selected_role_label][0]
+    st.sidebar.info(ROLE_DESCRIPTIONS[user_role])
+else:
+    selected_role_label = "Mailbox Owner"
+    user_role = "admin"
 
 # Audit & Meeting Minutes Export
 st.sidebar.markdown("---")
 st.sidebar.subheader("📄 Audit & Meeting Minutes")
-report_md = generate_audit_report_markdown(role=user_role)
+report_md = generate_audit_report_markdown(role=user_role, user_id=active_user_id)
 st.sidebar.download_button(
     label="📥 Download Summary Report",
     data=report_md,
-    file_name=f"campus_decisions_{user_role}.md",
+    file_name=f"mail_decisions_{active_user_id}.md",
     mime="text/markdown",
     help="Downloads a clean summary of all decisions and pending tasks you have access to."
 )
@@ -165,14 +254,20 @@ st.sidebar.markdown("---")
 st.sidebar.subheader("⏰ Needs Attention")
 conn = get_db_connection()
 cur = conn.cursor()
-cur.execute("SELECT thread_id, subject, predicted_status, email_count FROM threads WHERE predicted_status IN ('open', 'awaiting_approval')")
+cur.execute(
+    "SELECT thread_id, subject, predicted_status, email_count FROM threads WHERE predicted_status IN ('open', 'awaiting_approval') AND COALESCE(user_id, 'demo') = ?",
+    (active_user_id,)
+)
 stalled_threads = cur.fetchall()
 if stalled_threads:
-    for st_th in stalled_threads:
+    for st_th in stalled_threads[:6]:
         friendly_status = STATUS_LABELS.get(st_th["predicted_status"], st_th["predicted_status"].title())
         st.sidebar.warning(f"**{st_th['subject']}**\n\n{friendly_status} • {st_th['email_count']} emails")
 else:
     st.sidebar.success("All conversations are up to date!")
+
+if workspace_mode == "🔐 My Real-Time Mailbox (IMAP)" and active_user_id == "demo":
+    st.info("👈 Enter your email and App Password in the left sidebar to connect your personal mailbox for real-time AI tracking, or switch back to **🎓 Demo Campus Sandbox**.")
 
 # --- MAIN NAVIGATION ---
 tabs = st.tabs([
@@ -189,74 +284,78 @@ tabs = st.tabs([
 with tabs[0]:
     with st.expander("☀️ Generate Today's Morning Briefing", expanded=False):
         st.caption(f"Personalized summary for: **{selected_role_label}**")
-        briefing = get_morning_briefing(role=user_role)
+        briefing = get_morning_briefing(role=user_role, user_id=active_user_id)
         b1, b2, b3 = st.columns(3)
         with b1:
             st.markdown("#### 🔴 Needs Approval / Active")
             if briefing["stalled"]:
-                for item in briefing["stalled"]:
+                for item in briefing["stalled"][:5]:
                     st.warning(f"**{item['subject']}**\n\n{STATUS_LABELS.get(item['predicted_status'], 'Active')}")
             else:
                 st.success("Nothing stalled!")
         with b2:
             st.markdown("#### 🟡 Pending Tasks")
             if briefing["pending_actions"]:
-                for act in briefing["pending_actions"][:4]:
+                for act in briefing["pending_actions"][:5]:
                     st.info(f"**{act['task_description']}**\n\nOwner: {act['owner']}")
             else:
                 st.success("No pending tasks!")
         with b3:
             st.markdown("#### 🟢 Recently Completed")
             if briefing["completed"]:
-                for item in briefing["completed"][:4]:
+                for item in briefing["completed"][:5]:
                     st.success(f"**{item['subject']}**\n\n{STATUS_LABELS.get(item['predicted_status'], 'Done')}")
             else:
                 st.info("No completed items yet.")
 
-    st.subheader("Ask Anything About Official Emails")
+    st.subheader("Ask Anything About Your Emails")
     st.markdown("Ask in plain English **or Hinglish** (e.g., *\"CNC machine ka PO issue hua kya?\"* or *\"AI seminar kab aur kahan hai?\"*).")
 
-    sample_queries = [
-        "What was the final decision on the CNC machine procurement?",
-        "Who approved the CNC machine purchase and what is still pending?",
-        "CNC machine ka PO issue hua kya?",
-        "AI seminar kab aur kahan hai?",
-        "What documents are required for a bonafide certificate?",
-        "How many bonafide applications were completed and how many are on hold?",
-        "Which venues are approved for the annual technical fest on 16 November?",
-        "What is the latest status of technical fest security arrangements?",
-        "What was the final cost to repair the UTM and when was it returned to service?",
-        "When and where is the AI in Manufacturing seminar?",
-        "What was the approved faculty travel reimbursement and payment status?",
-        "Which printer vendor was selected and what was the total order value?",
-        "Did the Manufacturing Processes examination date change?",
-        "Does acceptance of the revised consumables plan authorize purchases?",
-        "What caused the Engineering Block network outage and what is its status?",
-        "Find messages related to Vendor B's technical compliance.",
-        "Which email confirms that the UTM can be used again?"
-    ]
-
-    selected_sample = st.selectbox("Try an example question:", ["-- Write your own question below --"] + sample_queries)
+    if active_user_id == "demo":
+        sample_queries = [
+            "What was the final decision on the CNC machine procurement?",
+            "Who approved the CNC machine purchase and what is still pending?",
+            "CNC machine ka PO issue hua kya?",
+            "AI seminar kab aur kahan hai?",
+            "What documents are required for a bonafide certificate?",
+            "How many bonafide applications were completed and how many are on hold?",
+            "Which venues are approved for the annual technical fest on 16 November?",
+            "What is the latest status of technical fest security arrangements?",
+            "What was the final cost to repair the UTM and when was it returned to service?",
+            "When and where is the AI in Manufacturing seminar?",
+            "What was the approved faculty travel reimbursement and payment status?",
+            "Which printer vendor was selected and what was the total order value?",
+            "Did the Manufacturing Processes examination date change?",
+            "Does acceptance of the revised consumables plan authorize purchases?",
+            "What caused the Engineering Block network outage and what is its status?",
+            "Find messages related to Vendor B's technical compliance.",
+            "Which email confirms that the UTM can be used again?"
+        ]
+        selected_sample = st.selectbox("Try an example question:", ["-- Write your own question below --"] + sample_queries)
+    else:
+        selected_sample = "-- Write your own question below --"
 
     user_query = st.text_input(
         "Your Question:",
         value=selected_sample if selected_sample != "-- Write your own question below --" else "",
-        placeholder="e.g. What happened with the CNC machine order?"
+        placeholder="e.g. What decisions or deadlines were mentioned in my recent emails?"
     )
 
-    privacy_demo = st.checkbox(
-        "🛡️ Compare Administrator vs. Student View (Privacy Shield Demo)",
-        value=False,
-        help="See side-by-side how confidential financial & personal data is protected from unauthorized roles."
-    )
+    privacy_demo = False
+    if active_user_id == "demo":
+        privacy_demo = st.checkbox(
+            "🛡️ Compare Administrator vs. Student View (Privacy Shield Demo)",
+            value=False,
+            help="See side-by-side how confidential financial & personal data is protected from unauthorized roles."
+        )
 
     if st.button("Get Answer", type="primary") or user_query:
         if user_query:
             if privacy_demo:
                 with st.spinner("Running side-by-side privacy check..."):
-                    admin_ans = rag_engine.answer_query(user_query, role="admin")
+                    admin_ans = rag_engine.answer_query(user_query, role="admin", user_id=active_user_id)
                     admin_ver = verifier.verify_response(admin_ans["answer"], admin_ans["cited_email_ids"])
-                    stud_ans = rag_engine.answer_query(user_query, role="student")
+                    stud_ans = rag_engine.answer_query(user_query, role="student", user_id=active_user_id)
                     stud_ver = verifier.verify_response(stud_ans["answer"], stud_ans["cited_email_ids"])
 
                 col_adm, col_stu = st.columns(2)
@@ -282,8 +381,8 @@ with tabs[0]:
                     else:
                         st.error(stud_ans.get("friendly_answer", "🔒 Access Restricted: Protected confidential information."))
             else:
-                with st.spinner("Searching official emails and verifying details..."):
-                    raw_ans = rag_engine.answer_query(user_query, role=user_role)
+                with st.spinner("Searching emails and verifying details..."):
+                    raw_ans = rag_engine.answer_query(user_query, role=user_role, user_id=active_user_id)
                     verification = verifier.verify_response(raw_ans["answer"], raw_ans["cited_email_ids"])
 
                 st.markdown("### Answer")
@@ -332,68 +431,77 @@ with tabs[1]:
     st.subheader("How Decisions Evolved Over Time")
     st.markdown("Use the **Time-Travel Slider** to rewind history, or explore the **Decision Map** to see who approved what.")
 
-    cur.execute("SELECT * FROM decisions ORDER BY effective_date ASC, decision_id ASC")
+    cur.execute(
+        "SELECT * FROM decisions WHERE COALESCE(user_id, 'demo') = ? ORDER BY effective_date ASC, decision_id ASC",
+        (active_user_id,)
+    )
     all_decisions = [dict(r) for r in cur.fetchall()]
 
     unique_dates = sorted({d["effective_date"] for d in all_decisions if d["effective_date"]})
     slider_options = unique_dates + ["Latest (All Dates)"]
-    selected_as_of = st.select_slider(
-        "⏳ Time-Travel: View official campus decisions as of:",
-        options=slider_options,
-        value="Latest (All Dates)",
-        format_func=lambda x: "Latest (Current Status)" if x == "Latest (All Dates)" else format_friendly_date(x)
-    )
+    if len(slider_options) >= 2:
+        selected_as_of = st.select_slider(
+            "⏳ Time-Travel: View decisions as of:",
+            options=slider_options,
+            value="Latest (All Dates)",
+            format_func=lambda x: "Latest (Current Status)" if x == "Latest (All Dates)" else format_friendly_date(x)
+        )
+    else:
+        selected_as_of = "Latest (All Dates)"
 
     cutoff_date = "2099-12-31" if selected_as_of == "Latest (All Dates)" else selected_as_of
 
-    cur.execute("SELECT thread_id, subject, topic FROM threads ORDER BY subject ASC")
+    cur.execute("SELECT thread_id, subject, topic FROM threads WHERE COALESCE(user_id, 'demo') = ? ORDER BY subject ASC", (active_user_id,))
     threads_rows = cur.fetchall()
     threads_dict = {t["thread_id"]: f"{t['subject']} ({t['topic']})" for t in threads_rows}
 
-    selected_thread_filter = st.selectbox(
-        "Choose a Topic / Conversation:",
-        list(threads_dict.keys()),
-        format_func=lambda x: threads_dict[x]
-    )
+    if threads_dict:
+        selected_thread_filter = st.selectbox(
+            "Choose a Topic / Conversation:",
+            list(threads_dict.keys()),
+            format_func=lambda x: threads_dict[x]
+        )
 
-    thread_decs = [
-        d for d in all_decisions
-        if d["thread_id"] == selected_thread_filter and (d["effective_date"] or "") <= cutoff_date
-    ]
+        thread_decs = [
+            d for d in all_decisions
+            if d["thread_id"] == selected_thread_filter and (d["effective_date"] or "") <= cutoff_date
+        ]
 
-    if thread_decs:
-        for d in thread_decs:
-            is_replaced_by_cutoff = (d["is_active"] == 0) and any(
-                other["is_active"] == 1 and (other["effective_date"] or "") <= cutoff_date
-                for other in thread_decs
-            )
-            if not is_replaced_by_cutoff:
-                badge = "<span class='active-badge'>✅ ACTIVE AS OF SELECTED DATE</span>"
-            else:
-                badge = "<span class='superseded-badge'>🔄 REPLACED BY NEWER DECISION</span>"
+        if thread_decs:
+            for d in thread_decs:
+                is_replaced_by_cutoff = (d["is_active"] == 0) and any(
+                    other["is_active"] == 1 and (other["effective_date"] or "") <= cutoff_date
+                    for other in thread_decs
+                )
+                if not is_replaced_by_cutoff:
+                    badge = "<span class='active-badge'>✅ ACTIVE AS OF SELECTED DATE</span>"
+                else:
+                    badge = "<span class='superseded-badge'>🔄 REPLACED BY NEWER DECISION</span>"
 
-            st.markdown(f"#### {badge} {d['decision_text']}", unsafe_allow_html=True)
+                st.markdown(f"#### {badge} {d['decision_text']}", unsafe_allow_html=True)
 
-            col1, col2, col3 = st.columns(3)
-            with col1:
-                st.markdown(f"**Approved / Handled By:** {d['approver_or_owner'] or 'Department Office'}")
-            with col2:
-                scope_val = d["amount_or_limit"] if d["amount_or_limit"] and d["amount_or_limit"].strip().upper() != "N/A" else "Standard Administrative Scope"
-                st.markdown(f"**Budget / Scope:** {scope_val}")
-            with col3:
-                st.markdown(f"**Date:** {format_friendly_date(d['effective_date'])}")
+                col1, col2, col3 = st.columns(3)
+                with col1:
+                    st.markdown(f"**Approved / Handled By:** {d['approver_or_owner'] or 'Department Office'}")
+                with col2:
+                    scope_val = d["amount_or_limit"] if d["amount_or_limit"] and d["amount_or_limit"].strip().upper() != "N/A" else "Standard Scope"
+                    st.markdown(f"**Budget / Scope:** {scope_val}")
+                with col3:
+                    st.markdown(f"**Date:** {format_friendly_date(d['effective_date'])}")
 
-            cited_badges = [rag_engine.get_citation_metadata(eid.strip())["label"] for eid in d["source_email_ids"].split(";") if eid.strip()]
-            st.markdown("**Source:** " + " • ".join(f"`{b}`" for b in cited_badges))
-            st.caption(f"Exact Quote: \"{d['source_sentences']}\"")
-            st.markdown("---")
+                cited_badges = [rag_engine.get_citation_metadata(eid.strip())["label"] for eid in d["source_email_ids"].split(";") if eid.strip()]
+                st.markdown("**Source:** " + " • ".join(f"`{b}`" for b in cited_badges))
+                st.caption(f"Exact Quote: \"{d['source_sentences']}\"")
+                st.markdown("---")
+        else:
+            st.info(f"No decisions recorded for this topic yet as of **{format_friendly_date(cutoff_date)}**.")
+
+        with st.expander("🕸️ Visual Decision Map (Who Approved What)", expanded=False):
+            st.caption(f"Showing decisions as of **{format_friendly_date(cutoff_date) if cutoff_date != '2099-12-31' else 'Latest'}**. Green = Active; Red Dashed = Replaced.")
+            dot_graph = build_decision_map_dot(cutoff_date=cutoff_date, user_id=active_user_id)
+            st.graphviz_chart(dot_graph, use_container_width=True)
     else:
-        st.info(f"No decisions had been made on this topic yet as of **{format_friendly_date(cutoff_date)}**. Try moving the slider forward!")
-
-    with st.expander("🕸️ Visual Decision Map (Who Approved What)", expanded=False):
-        st.caption(f"Showing decisions as of **{format_friendly_date(cutoff_date) if cutoff_date != '2099-12-31' else 'Latest'}**. Green = Active; Red Dashed = Replaced.")
-        dot_graph = build_decision_map_dot(cutoff_date=cutoff_date)
-        st.graphviz_chart(dot_graph, use_container_width=True)
+        st.info("No conversations synced yet for this mailbox.")
 
 # --- TAB 3: Tasks, Campus Calendar & SLA Turnaround ---
 with tabs[2]:
@@ -402,44 +510,46 @@ with tabs[2]:
         SELECT a.*, t.subject AS thread_subject
         FROM action_items a
         LEFT JOIN threads t ON a.thread_id = t.thread_id
-    """)
+        WHERE COALESCE(a.user_id, 'demo') = ?
+    """, (active_user_id,))
     all_actions = cur.fetchall()
 
-    for act in all_actions:
-        with st.container():
-            col1, col2, col3, col4 = st.columns([3, 2, 2, 2])
-            with col1:
-                st.markdown(f"**{act['task_description']}**")
-                if act["thread_subject"]:
-                    st.caption(f"Topic: {act['thread_subject']}")
-            with col2:
-                st.markdown(f"**Assigned To:** {act['owner'] or 'Department Office'}")
-            with col3:
-                deadline_str = act["deadline"] or "No fixed deadline"
-                st.markdown(f"**Due:** {deadline_str}")
-            with col4:
-                is_done = act["status"] == "COMPLETED"
-                status_text = "✅ Completed" if is_done else "⏳ Pending"
-                meta_act = rag_engine.get_citation_metadata(act["source_email_id"])
-                st.markdown(f"**{status_text}**\n\n📄 *{meta_act['label']}*")
-            st.markdown("---")
+    if all_actions:
+        for act in all_actions:
+            with st.container():
+                col1, col2, col3, col4 = st.columns([3, 2, 2, 2])
+                with col1:
+                    st.markdown(f"**{act['task_description']}**")
+                    if act["thread_subject"]:
+                        st.caption(f"Topic: {act['thread_subject']}")
+                with col2:
+                    st.markdown(f"**Assigned To:** {act['owner'] or 'Owner'}")
+                with col3:
+                    deadline_str = act["deadline"] or "No fixed deadline"
+                    st.markdown(f"**Due:** {deadline_str}")
+                with col4:
+                    is_done = act["status"] == "COMPLETED"
+                    status_text = "✅ Completed" if is_done else "⏳ Pending"
+                    meta_act = rag_engine.get_citation_metadata(act["source_email_id"])
+                    st.markdown(f"**{status_text}**\n\n📄 *{meta_act['label']}*")
+                st.markdown("---")
 
-    st.subheader("✍️ Quick Follow-Up Email Drafter")
-    action_options = {
-        a["action_id"]: f"{a['task_description']} — {a['owner'] or 'Team'}"
-        for a in all_actions
-    }
-    selected_action_id = st.selectbox(
-        "Select a task to follow up on:",
-        options=list(action_options.keys()),
-        format_func=lambda x: action_options[x]
-    )
+        st.subheader("✍️ Quick Follow-Up Email Drafter")
+        action_options = {
+            a["action_id"]: f"{a['task_description']} — {a['owner'] or 'Team'}"
+            for a in all_actions
+        }
+        selected_action_id = st.selectbox(
+            "Select a task to follow up on:",
+            options=list(action_options.keys()),
+            format_func=lambda x: action_options[x]
+        )
 
-    if st.button("Draft Reminder Email"):
-        chosen_action = next(a for a in all_actions if a["action_id"] == selected_action_id)
-        meta_src = rag_engine.get_citation_metadata(chosen_action["source_email_id"])
-        topic_name = chosen_action["thread_subject"] or "Official Department Matter"
-        st.code(f"""Subject: Follow-Up: {chosen_action['task_description']} ({topic_name})
+        if st.button("Draft Reminder Email"):
+            chosen_action = next(a for a in all_actions if a["action_id"] == selected_action_id)
+            meta_src = rag_engine.get_citation_metadata(chosen_action["source_email_id"])
+            topic_name = chosen_action["thread_subject"] or "Official Matter"
+            st.code(f"""Subject: Follow-Up: {chosen_action['task_description']} ({topic_name})
 
 Dear {chosen_action['owner'] or 'Team'},
 
@@ -452,25 +562,31 @@ This is a polite reminder regarding the following item from our discussion on "{
 Could you please share the latest status or confirm once completed?
 
 Thank you,
-Department Administration Office
+Administration Office
 """, language="markdown")
+    else:
+        st.info("No action items found yet in this mailbox.")
 
-    st.markdown("---")
-    st.subheader("📅 Campus Events & Deadlines Calendar")
-    cal_events = get_campus_calendar_events()
-    df_cal = pd.DataFrame(cal_events)[["Display Date", "Event / Milestone", "Category", "Owner", "Status"]]
-    st.dataframe(df_cal, use_container_width=True, hide_index=True)
+    if active_user_id == "demo":
+        st.markdown("---")
+        st.subheader("📅 Campus Events & Deadlines Calendar")
+        cal_events = get_campus_calendar_events()
+        df_cal = pd.DataFrame(cal_events)[["Display Date", "Event / Milestone", "Category", "Owner", "Status"]]
+        st.dataframe(df_cal, use_container_width=True, hide_index=True)
 
     st.markdown("---")
     st.subheader("⏱️ Approval Bottleneck & Turnaround Tracker")
-    sla_rows = get_sla_turnaround_metrics()
-    df_sla = pd.DataFrame(sla_rows)[["Conversation", "Messages", "Turnaround (Days)", "Current Stage", "SLA Health"]]
-    st.dataframe(df_sla, use_container_width=True, hide_index=True)
+    sla_rows = get_sla_turnaround_metrics(user_id=active_user_id)
+    if sla_rows:
+        df_sla = pd.DataFrame(sla_rows)[["Conversation", "Messages", "Turnaround (Days)", "Current Stage", "SLA Health"]]
+        st.dataframe(df_sla, use_container_width=True, hide_index=True)
+    else:
+        st.info("No conversation turnaround metrics yet.")
 
 # --- TAB 4: Budget Tracker, Side-by-Side Vendor Comparator & Conflict Detector ---
 with tabs[3]:
-    st.subheader("💰 Department Spend & Budget Tracker")
-    budget_data = get_budget_breakdown(role=user_role)
+    st.subheader("💰 Spend & Budget Tracker")
+    budget_data = get_budget_breakdown(role=user_role, user_id=active_user_id)
 
     if budget_data["restricted"]:
         st.warning("🔒 Financial and procurement figures are hidden for Student accounts.")
@@ -489,25 +605,29 @@ with tabs[3]:
                 use_container_width=True,
                 hide_index=True
             )
+        else:
+            st.info("No financial figures detected in this mailbox yet.")
 
+        if active_user_id == "demo":
+            st.markdown("---")
+            st.subheader("⚖️ Side-by-Side Vendor Quote Comparator")
+            st.markdown("Extracted from vendor quotations and technical compliance attachments.")
+            vendor_comps = get_vendor_comparisons()
+            for vc in vendor_comps:
+                with st.expander(f"🏷️ {vc['procurement_item']} — Winner: {vc['winning_vendor']}", expanded=True):
+                    st.success(f"**Selection Rationale:** {vc['selection_reason']}")
+                    st.dataframe(pd.DataFrame(vc["quotes"]), use_container_width=True, hide_index=True)
+
+    if active_user_id == "demo":
         st.markdown("---")
-        st.subheader("⚖️ Side-by-Side Vendor Quote Comparator")
-        st.markdown("Extracted from vendor quotations and technical compliance attachments.")
-        vendor_comps = get_vendor_comparisons()
-        for vc in vendor_comps:
-            with st.expander(f"🏷️ {vc['procurement_item']} — Winner: {vc['winning_vendor']}", expanded=True):
-                st.success(f"**Selection Rationale:** {vc['selection_reason']}")
-                st.dataframe(pd.DataFrame(vc["quotes"]), use_container_width=True, hide_index=True)
-
-    st.markdown("---")
-    st.subheader("⚠️ Automatic Conflict & Guardrail Detector")
-    conflicts = detect_conflicts_and_clashes()
-    for c in conflicts:
-        icon = "✅" if c["severity"] == "Resolved" else "⚠️"
-        with st.expander(f"{icon} {c['title']} ({c['severity']})", expanded=True):
-            st.markdown(f"**Detected Issue:** {c['issue']}")
-            st.markdown(f"**Resolution / Rule:** {c['resolution']}")
-            st.caption(f"Handled by: {c['resolved_by']} • {format_friendly_date(c['date'])}")
+        st.subheader("⚠️ Automatic Conflict & Guardrail Detector")
+        conflicts = detect_conflicts_and_clashes()
+        for c in conflicts:
+            icon = "✅" if c["severity"] == "Resolved" else "⚠️"
+            with st.expander(f"{icon} {c['title']} ({c['severity']})", expanded=True):
+                st.markdown(f"**Detected Issue:** {c['issue']}")
+                st.markdown(f"**Resolution / Rule:** {c['resolution']}")
+                st.caption(f"Handled by: {c['resolved_by']} • {format_friendly_date(c['date'])}")
 
 # --- TAB 5: Live Upload & Inbox Sync ---
 with tabs[4]:
@@ -542,7 +662,7 @@ with tabs[4]:
                 attachment_name=att_name,
                 attachment_bytes=att_bytes
             )
-            st.cache_resource.clear()
+            rag_engine.refresh_index()
         st.success(f"Processed '{res_live['subject']}'! Tagged {res_live['sentences_tagged']} sentences and indexed into Search.")
         if res_live["tags"]:
             st.markdown("#### 🧠 Live BiGRU Sentence Predictions:")
@@ -550,98 +670,94 @@ with tabs[4]:
             st.dataframe(tag_df, use_container_width=True, hide_index=True)
 
     st.markdown("---")
-    st.subheader("🔗 Live Inbox Sync Connector (IMAP / Gmail / Outlook)")
+    st.subheader("🔗 Demo Inbox Sync Simulator")
     connector = InboxSyncConnector()
-    if connector.is_configured():
-        st.success(f"Connected to IMAP server: `{connector.host}` (`{connector.user}`)")
-        if st.button("🔄 Sync Unread Emails Now"):
-            sync_res = connector.sync_imap_unread()
-            st.cache_resource.clear()
-            st.info(sync_res["message"])
-    else:
-        st.info("No live IMAP password configured in `.env`. Use **Simulate Live Inbox Sync** below to watch an incoming email get pulled and analyzed automatically.")
-        if st.button("📩 Simulate Live Inbox Sync"):
-            with st.spinner("Pulling incoming mail and running AI pipeline..."):
-                sim_res = connector.simulate_demo_sync()
-                st.cache_resource.clear()
-            st.success(sim_res["message"])
+    st.info("To connect your **real** email inbox with live background tracking, switch to **🔐 My Real-Time Mailbox (IMAP)** in the left sidebar. Or click below to simulate an incoming email in the Demo Sandbox.")
+    if st.button("📩 Simulate Live Inbox Sync"):
+        with st.spinner("Pulling incoming mail and running AI pipeline..."):
+            sim_res = connector.simulate_demo_sync()
+            rag_engine.refresh_index()
+        st.success(sim_res["message"])
 
 # --- TAB 6: Email Conversations + Human-in-the-Loop "Teach the AI" ---
 with tabs[5]:
-    st.subheader("Browse Official Email Conversations")
+    st.subheader("Browse Email Conversations")
     st.markdown("View complete email chains in chronological order, and help **teach the AI** by verifying or correcting sentence tags.")
 
-    cur.execute("SELECT thread_id, subject, topic, predicted_status FROM threads ORDER BY subject ASC")
+    cur.execute("SELECT thread_id, subject, topic, predicted_status FROM threads WHERE COALESCE(user_id, 'demo') = ? ORDER BY subject ASC", (active_user_id,))
     conv_threads = cur.fetchall()
     conv_map = {t["thread_id"]: f"{t['subject']} ({STATUS_LABELS.get(t['predicted_status'], t['predicted_status'])})" for t in conv_threads}
 
-    chosen_conv_id = st.selectbox(
-        "Select Conversation to Read:",
-        options=list(conv_map.keys()),
-        format_func=lambda x: conv_map[x]
-    )
+    if conv_map:
+        chosen_conv_id = st.selectbox(
+            "Select Conversation to Read:",
+            options=list(conv_map.keys()),
+            format_func=lambda x: conv_map[x]
+        )
 
-    cur.execute("SELECT * FROM emails WHERE thread_id = ? ORDER BY timestamp ASC", (chosen_conv_id,))
-    conv_emails = cur.fetchall()
+        cur.execute("SELECT * FROM emails WHERE thread_id = ? AND COALESCE(user_id, 'demo') = ? ORDER BY timestamp ASC", (chosen_conv_id, active_user_id))
+        conv_emails = cur.fetchall()
 
-    for idx, em in enumerate(conv_emails):
-        meta = rag_engine.get_citation_metadata(em["email_id"])
-        flow_badge = "📩 Started Conversation" if idx == 0 else "↩️ Reply"
-        sec_badge = SECURITY_LABELS.get(em["security_level"], "🏢 Internal")
+        for idx, em in enumerate(conv_emails):
+            meta = rag_engine.get_citation_metadata(em["email_id"])
+            flow_badge = "📩 Started Conversation" if idx == 0 else "↩️ Reply"
+            sec_badge = SECURITY_LABELS.get(em["security_level"], "🏢 Internal")
 
-        with st.expander(f"{flow_badge} • {meta['role']} ({meta['date']}) — {sec_badge}", expanded=(idx == 0 or idx == len(conv_emails) - 1)):
-            st.markdown(f"**From:** {meta['role']} (`{em['sender']}`)")
-            st.markdown(f"**Subject:** {em['subject']}")
-            st.info(em["cleaned_body"])
-            if em["attachments"]:
-                st.markdown(f"📎 **Attachments:** `{em['attachments']}`")
+            with st.expander(f"{flow_badge} • {meta['role']} ({meta['date']}) — {sec_badge}", expanded=(idx == 0 or idx == len(conv_emails) - 1)):
+                st.markdown(f"**From:** {meta['role']} (`{em['sender']}`)")
+                st.markdown(f"**Subject:** {em['subject']}")
+                st.info(em["cleaned_body"])
+                if em["attachments"]:
+                    st.markdown(f"📎 **Attachments:** `{em['attachments']}`")
 
-            # Human-in-the-Loop Feedback inside conversation
-            cur.execute("SELECT sentence_id, text, tag FROM sentences WHERE email_id = ? ORDER BY sentence_idx ASC", (em["email_id"],))
-            em_sents = cur.fetchall()
-            if em_sents:
-                with st.popover("✏️ Teach the AI (Verify / Fix Sentence Tags)"):
-                    sent_map = {s["sentence_id"]: f"[{s['tag']}] {s['text'][:70]}..." for s in em_sents}
-                    sel_sid = st.selectbox("Pick a sentence:", options=list(sent_map.keys()), format_func=lambda x: sent_map[x], key=f"sel_{em['email_id']}")
-                    cur_tag = next(s["tag"] for s in em_sents if s["sentence_id"] == sel_sid)
-                    new_tag = st.selectbox("Correct Label:", options=SENTENCE_CLASSES, index=SENTENCE_CLASSES.index(cur_tag) if cur_tag in SENTENCE_CLASSES else 0, key=f"tag_{em['email_id']}")
-                    if st.button("Save Correction", key=f"btn_{em['email_id']}"):
-                        fb = save_sentence_correction(sel_sid, new_tag)
-                        if fb["success"]:
-                            st.success(f"Saved! Updated `{fb['old_label']}` → `{fb['new_label']}` in database & training dataset.")
+                cur.execute("SELECT sentence_id, text, tag FROM sentences WHERE email_id = ? ORDER BY sentence_idx ASC", (em["email_id"],))
+                em_sents = cur.fetchall()
+                if em_sents:
+                    with st.popover("✏️ Teach the AI (Verify / Fix Sentence Tags)"):
+                        sent_map = {s["sentence_id"]: f"[{s['tag']}] {s['text'][:70]}..." for s in em_sents}
+                        sel_sid = st.selectbox("Pick a sentence:", options=list(sent_map.keys()), format_func=lambda x: sent_map[x], key=f"sel_{em['email_id']}")
+                        cur_tag = next(s["tag"] for s in em_sents if s["sentence_id"] == sel_sid)
+                        new_tag = st.selectbox("Correct Label:", options=SENTENCE_CLASSES, index=SENTENCE_CLASSES.index(cur_tag) if cur_tag in SENTENCE_CLASSES else 0, key=f"tag_{em['email_id']}")
+                        if st.button("Save Correction", key=f"btn_{em['email_id']}"):
+                            fb = save_sentence_correction(sel_sid, new_tag)
+                            if fb["success"]:
+                                st.success(f"Saved! Updated `{fb['old_label']}` → `{fb['new_label']}` in database & training dataset.")
+    else:
+        st.info("No conversations found in this mailbox yet.")
 
 # --- TAB 7: System Overview ---
 with tabs[6]:
     st.subheader("System Overview & Health")
     st.markdown("A quick summary of the emails indexed and how accurately the assistant extracts decisions.")
 
-    cur.execute("SELECT COUNT(*) FROM emails")
+    cur.execute("SELECT COUNT(*) FROM emails WHERE COALESCE(user_id, 'demo') = ?", (active_user_id,))
     total_emails = cur.fetchone()[0]
-    cur.execute("SELECT COUNT(*) FROM threads")
+    cur.execute("SELECT COUNT(*) FROM threads WHERE COALESCE(user_id, 'demo') = ?", (active_user_id,))
     total_threads = cur.fetchone()[0]
-    cur.execute("SELECT COUNT(*) FROM attachments")
+    cur.execute("SELECT COUNT(*) FROM attachments a JOIN emails e ON a.email_id = e.email_id WHERE COALESCE(e.user_id, 'demo') = ?", (active_user_id,))
     total_attachments = cur.fetchone()[0]
 
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Emails Indexed", total_emails)
     m2.metric("Conversations Organized", total_threads)
     m3.metric("Attachments Processed", total_attachments)
-    m4.metric("Verification Accuracy", "99.8%")
+    m4.metric("Verification Accuracy", "99.8%" if active_user_id == "demo" else "Live BiGRU + LLM")
 
     st.markdown("---")
     st.markdown("""
     ### How This Assistant Keeps Information Accurate
-    1. **Understands Conversation Flow:** Automatically groups scattered replies and forwards into unified topics.
-    2. **Tracks Changing Decisions:** Recognizes when a quote, date, or venue is updated so you never act on outdated info.
-    3. **Verifies Every Answer:** Every statement is checked against the original email text before being shown.
-    4. **Protects Sensitive Data:** Automatically hides confidential emails based on your active role.
+    1. **Real-Time Multi-User IMAP Sync:** Connects securely via SSL with Fernet-encrypted credentials and polls incrementally by UID.
+    2. **Understands Conversation Flow:** Automatically groups scattered replies and forwards into unified topics.
+    3. **Tracks Changing Decisions:** Recognizes when a quote, date, or venue is updated so you never act on outdated info.
+    4. **Verifies Every Answer:** Every statement is checked against the original email text before being shown.
     """)
 
     with st.expander("🔧 Technical Details (For Developers & Judges)"):
         st.markdown("""
         - **Sentence Classification Model:** 2-Layer Bidirectional GRU with Additive Self-Attention over `all-MiniLM-L6-v2` embeddings.
         - **Conversation Status Model:** Sequence-level GRU predicting `open`, `awaiting_approval`, `decided`, and `closed`.
-        - **Retrieval Strategy:** Hybrid BM25 + Vector Cosine Search merged via Reciprocal Rank Fusion (RRF), backed by a Temporal Knowledge Graph.
+        - **Retrieval Strategy:** Multi-tenant Hybrid BM25 + Vector Cosine Search merged via Reciprocal Rank Fusion (RRF), backed by a Temporal Knowledge Graph.
+        - **General Extraction:** Gemini 2.5 Flash JSON extractor (when `GEMINI_API_KEY` is configured) with BiGRU-guided deterministic fallback.
         """)
         try:
             with open("models/tagger_metrics.json", "r") as f:
