@@ -49,9 +49,9 @@
           "E007"
         ],
         "citation_hits": [
-          "E006",
           "E005",
-          "E007"
+          "E007",
+          "E006"
         ],
         "citation_recall": 1.0,
         "system_answer": "Dean (Administration) approved the purchase [E005]. Accounts confirmed budget availability [E006]. Purchase order has been issued [E007]; delivery and installation remain pending [E007]."
@@ -69,8 +69,8 @@
           "E010"
         ],
         "citation_hits": [
-          "E010",
-          "E009"
+          "E009",
+          "E010"
         ],
         "citation_recall": 1.0,
         "system_answer": "Institute ID copy and current semester fee receipt are required for a bonafide certificate [E009][E010]."
@@ -88,8 +88,8 @@
           "E012"
         ],
         "citation_hits": [
-          "E012",
-          "E011"
+          "E011",
+          "E012"
         ],
         "citation_recall": 1.0,
         "system_answer": "38 certificates generated; four applications are on hold because fee receipts are missing [E011][E012]."
@@ -149,10 +149,10 @@
           "E024"
         ],
         "citation_hits": [
-          "E021",
-          "E022",
           "E024",
-          "E023"
+          "E023",
+          "E021",
+          "E022"
         ],
         "citation_recall": 1.0,
         "system_answer": "INR 28,000 inspection/calibration [E021] plus INR 6,500 connector replacement quote [E022][E023], total INR 34,500. Returned to service on 28 September 2026 [E024]."
@@ -191,9 +191,9 @@
           "E034"
         ],
         "citation_hits": [
-          "E032",
+          "E033",
           "E034",
-          "E033"
+          "E032"
         ],
         "citation_recall": 1.0,
         "system_answer": "INR 24,650 approved and transferred on 4 September 2026; claim closed [E032][E033][E034]."
@@ -216,9 +216,9 @@
         ],
         "citation_hits": [
           "E037",
-          "E040",
+          "E039",
           "E038",
-          "E039"
+          "E040"
         ],
         "citation_recall": 1.0,
         "system_answer": "OfficeTech selected for two printers at INR 29,500 each, total INR 59,000. Delivered and installed [E037][E038][E039][E040]."
@@ -239,8 +239,8 @@
         ],
         "citation_hits": [
           "E042",
-          "E043",
-          "E044"
+          "E044",
+          "E043"
         ],
         "citation_recall": 1.0,
         "system_answer": "No. It remains on 5 November 2026 at 14:00; only the venue changed to Lecture Hall 4 [E042][E043][E044]."
@@ -279,8 +279,8 @@
           "E052"
         ],
         "citation_hits": [
-          "E049",
           "E050",
+          "E049",
           "E052"
         ],
         "citation_recall": 1.0,
@@ -299,8 +299,8 @@
           "E003"
         ],
         "citation_hits": [
-          "E003",
-          "E002"
+          "E002",
+          "E003"
         ],
         "citation_recall": 1.0,
         "system_answer": "Vendor B met all mandatory technical specifications and offered delivery within eight weeks [E002][E003]."
@@ -357,8 +357,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E012",
-          "E011"
+          "E011",
+          "E012"
         ],
         "expected_gold_citations": [
           "E011",
@@ -391,9 +391,9 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E021",
           "E024",
-          "E023"
+          "E023",
+          "E021"
         ],
         "expected_gold_citations": [
           "E021",
@@ -427,8 +427,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E034",
-          "E033"
+          "E033",
+          "E034"
         ],
         "expected_gold_citations": [
           "E033",
@@ -444,9 +444,9 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E040",
           "E038",
-          "E039"
+          "E039",
+          "E040"
         ],
         "expected_gold_citations": [
           "E038",

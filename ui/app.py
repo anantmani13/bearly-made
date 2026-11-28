@@ -10,9 +10,12 @@ import streamlit as st
 import pandas as pd
 import json
 from datetime import datetime
+from src.config import SENTENCE_CLASSES
 from src.database import get_db_connection
 from src.rag import AgenticRAG
 from src.verifier import GroundingVerifier
+from src.live_ingest import ingest_live_email
+from src.connectors import InboxSyncConnector
 from src.analytics import (
     highlight_text_html,
     get_morning_briefing,
@@ -20,6 +23,10 @@ from src.analytics import (
     detect_conflicts_and_clashes,
     build_decision_map_dot,
     generate_audit_report_markdown,
+    get_vendor_comparisons,
+    save_sentence_correction,
+    get_campus_calendar_events,
+    get_sla_turnaround_metrics,
 )
 
 st.set_page_config(
@@ -134,7 +141,7 @@ selected_role_label = st.sidebar.selectbox(
 user_role = [k for k, v in ROLE_DISPLAY_MAP.items() if v == selected_role_label][0]
 st.sidebar.info(ROLE_DESCRIPTIONS[user_role])
 
-# Feature #4: One-Click Audit & Meeting Minutes Export
+# Audit & Meeting Minutes Export
 st.sidebar.markdown("---")
 st.sidebar.subheader("📄 Audit & Meeting Minutes")
 report_md = generate_audit_report_markdown(role=user_role)
@@ -164,15 +171,15 @@ else:
 tabs = st.tabs([
     "💬 Ask a Question",
     "📈 Decision History",
-    "📋 Pending Tasks & Reminders",
-    "💰 Budget & Conflicts",
+    "📋 Tasks, Calendar & SLA",
+    "💰 Budget, Vendors & Conflicts",
+    "📥 Live Upload & Sync",
     "📬 Email Conversations",
     "📊 System Overview"
 ])
 
-# --- TAB 1: Ask a Question + Morning Briefing + Yellow Highlighter + Privacy Shield ---
+# --- TAB 1: Ask a Question + Morning Briefing + Yellow Highlighter + Privacy Shield + Hinglish ---
 with tabs[0]:
-    # Feature #3: One-Click Morning Briefing
     with st.expander("☀️ Generate Today's Morning Briefing", expanded=False):
         st.caption(f"Personalized summary for: **{selected_role_label}**")
         briefing = get_morning_briefing(role=user_role)
@@ -200,11 +207,13 @@ with tabs[0]:
                 st.info("No completed items yet.")
 
     st.subheader("Ask Anything About Official Emails")
-    st.markdown("Get clear, verified answers backed directly by official emails and attachments.")
+    st.markdown("Ask in plain English **or Hinglish** (e.g., *\"CNC machine ka PO issue hua kya?\"* or *\"AI seminar kab aur kahan hai?\"*).")
 
     sample_queries = [
         "What was the final decision on the CNC machine procurement?",
         "Who approved the CNC machine purchase and what is still pending?",
+        "CNC machine ka PO issue hua kya?",
+        "AI seminar kab aur kahan hai?",
         "What documents are required for a bonafide certificate?",
         "How many bonafide applications were completed and how many are on hold?",
         "Which venues are approved for the annual technical fest on 16 November?",
@@ -224,11 +233,10 @@ with tabs[0]:
 
     user_query = st.text_input(
         "Your Question:",
-        value=selected_sample if selected_sample != "-- Write your own query below --" and selected_sample != "-- Write your own question below --" else "",
+        value=selected_sample if selected_sample != "-- Write your own question below --" else "",
         placeholder="e.g. What happened with the CNC machine order?"
     )
 
-    # Feature #5: Privacy Shield Side-by-Side Demo Toggle
     privacy_demo = st.checkbox(
         "🛡️ Compare Administrator vs. Student View (Privacy Shield Demo)",
         value=False,
@@ -301,7 +309,6 @@ with tabs[0]:
                 else:
                     st.warning(raw_ans.get("friendly_answer", "We could not find enough verified information in the emails you have permission to view."))
 
-                # Feature #2: Smart Yellow Highlighter inside Full Email Drawer
                 if raw_ans.get("sources"):
                     highlight_map = raw_ans.get("highlight_sentences", {})
                     all_highlights = [s for sents in highlight_map.values() for s in sents]
@@ -321,7 +328,6 @@ with tabs[1]:
     cur.execute("SELECT * FROM decisions ORDER BY effective_date ASC, decision_id ASC")
     all_decisions = [dict(r) for r in cur.fetchall()]
 
-    # Feature #1: Interactive Time-Travel Decision Slider
     unique_dates = sorted({d["effective_date"] for d in all_decisions if d["effective_date"]})
     slider_options = unique_dates + ["Latest (All Dates)"]
     selected_as_of = st.select_slider(
@@ -349,8 +355,6 @@ with tabs[1]:
     ]
 
     if thread_decs:
-        # Determine whether a newer decision in this thread exists on or before cutoff_date
-        latest_date_in_view = max(d["effective_date"] or "" for d in thread_decs)
         for d in thread_decs:
             is_replaced_by_cutoff = (d["is_active"] == 0) and any(
                 other["is_active"] == 1 and (other["effective_date"] or "") <= cutoff_date
@@ -379,15 +383,14 @@ with tabs[1]:
     else:
         st.info(f"No decisions had been made on this topic yet as of **{format_friendly_date(cutoff_date)}**. Try moving the slider forward!")
 
-    # Feature #8: Interactive Visual Decision Map
     with st.expander("🕸️ Visual Decision Map (Who Approved What)", expanded=False):
         st.caption("Green boxes show current active decisions; red dashed boxes show earlier plans that were replaced.")
         dot_graph = build_decision_map_dot()
         st.graphviz_chart(dot_graph, use_container_width=True)
 
-# --- TAB 3: Pending Tasks & Reminders ---
+# --- TAB 3: Tasks, Campus Calendar & SLA Turnaround ---
 with tabs[2]:
-    st.subheader("Tasks & Action Items")
+    st.subheader("Pending Tasks & Follow-Up Drafter")
     cur.execute("""
         SELECT a.*, t.subject AS thread_subject
         FROM action_items a
@@ -414,10 +417,7 @@ with tabs[2]:
                 st.markdown(f"**{status_text}**\n\n📄 *{meta_act['label']}*")
             st.markdown("---")
 
-    # Draft Follow-Up Email
     st.subheader("✍️ Quick Follow-Up Email Drafter")
-    st.markdown("Need a status update? Select a task below to generate a ready-to-send reminder email.")
-
     action_options = {
         a["action_id"]: f"{a['task_description']} — {a['owner'] or 'Team'}"
         for a in all_actions
@@ -432,7 +432,6 @@ with tabs[2]:
         chosen_action = next(a for a in all_actions if a["action_id"] == selected_action_id)
         meta_src = rag_engine.get_citation_metadata(chosen_action["source_email_id"])
         topic_name = chosen_action["thread_subject"] or "Official Department Matter"
-        st.markdown("#### Ready-to-Send Email:")
         st.code(f"""Subject: Follow-Up: {chosen_action['task_description']} ({topic_name})
 
 Dear {chosen_action['owner'] or 'Team'},
@@ -449,7 +448,19 @@ Thank you,
 Department Administration Office
 """, language="markdown")
 
-# --- TAB 4: Budget Tracker & Automatic Conflict Detector ---
+    st.markdown("---")
+    st.subheader("📅 Campus Events & Deadlines Calendar")
+    cal_events = get_campus_calendar_events()
+    df_cal = pd.DataFrame(cal_events)[["Display Date", "Event / Milestone", "Category", "Owner", "Status"]]
+    st.dataframe(df_cal, use_container_width=True, hide_index=True)
+
+    st.markdown("---")
+    st.subheader("⏱️ Approval Bottleneck & Turnaround Tracker")
+    sla_rows = get_sla_turnaround_metrics()
+    df_sla = pd.DataFrame(sla_rows)[["Conversation", "Messages", "Turnaround (Days)", "Current Stage", "SLA Health"]]
+    st.dataframe(df_sla, use_container_width=True, hide_index=True)
+
+# --- TAB 4: Budget Tracker, Side-by-Side Vendor Comparator & Conflict Detector ---
 with tabs[3]:
     st.subheader("💰 Department Spend & Budget Tracker")
     budget_data = get_budget_breakdown(role=user_role)
@@ -472,9 +483,17 @@ with tabs[3]:
                 hide_index=True
             )
 
+        st.markdown("---")
+        st.subheader("⚖️ Side-by-Side Vendor Quote Comparator")
+        st.markdown("Extracted from vendor quotations and technical compliance attachments.")
+        vendor_comps = get_vendor_comparisons()
+        for vc in vendor_comps:
+            with st.expander(f"🏷️ {vc['procurement_item']} — Winner: {vc['winning_vendor']}", expanded=True):
+                st.success(f"**Selection Rationale:** {vc['selection_reason']}")
+                st.dataframe(pd.DataFrame(vc["quotes"]), use_container_width=True, hide_index=True)
+
     st.markdown("---")
     st.subheader("⚠️ Automatic Conflict & Guardrail Detector")
-    st.markdown("Clashes, venue double-bookings, and spending guardrails caught automatically across email threads.")
     conflicts = detect_conflicts_and_clashes()
     for c in conflicts:
         icon = "✅" if c["severity"] == "Resolved" else "⚠️"
@@ -483,10 +502,67 @@ with tabs[3]:
             st.markdown(f"**Resolution / Rule:** {c['resolution']}")
             st.caption(f"Handled by: {c['resolved_by']} • {format_friendly_date(c['date'])}")
 
-# --- TAB 5: Email Conversations ---
+# --- TAB 5: Live Upload & Inbox Sync ---
 with tabs[4]:
+    st.subheader("📥 Drop-In New Email or Attachment (Live AI Processing)")
+    st.markdown("Paste any new email or upload a **PDF, Word (.docx), Excel (.xlsx), or Text** file to watch the AI tag sentences, extract decisions, and index it live.")
+
+    with st.form("live_upload_form"):
+        c1, c2 = st.columns(2)
+        with c1:
+            live_sender = st.text_input("Sender Email", value="hod.mech@college.edu")
+            live_subject = st.text_input("Email Subject", value="Approval: 3D Printer Filament Purchase")
+        with c2:
+            live_sec = st.selectbox("Access Level", options=["public", "internal", "hod", "admin"], index=1)
+            uploaded_file = st.file_uploader("Optional Attachment (PDF, DOCX, XLSX, TXT)", type=["pdf", "docx", "xlsx", "txt", "csv"])
+
+        live_body = st.text_area(
+            "Email Body",
+            height=130,
+            value="Approved purchase of 10 spools of PLA+ filament from MakerSupply for INR 18,500. Purchase Section must issue the order by 15 November 2026."
+        )
+        submitted_live = st.form_submit_button("⚡ Process & Index Email Live", type="primary")
+
+    if submitted_live:
+        with st.spinner("Running PyTorch BiGRU Sentence Tagger & updating search index..."):
+            att_name = uploaded_file.name if uploaded_file else None
+            att_bytes = uploaded_file.read() if uploaded_file else None
+            res_live = ingest_live_email(
+                sender=live_sender,
+                subject=live_subject,
+                body=live_body,
+                security_level=live_sec,
+                attachment_name=att_name,
+                attachment_bytes=att_bytes
+            )
+            st.cache_resource.clear()
+        st.success(f"Processed '{res_live['subject']}'! Tagged {res_live['sentences_tagged']} sentences and indexed into Search.")
+        if res_live["tags"]:
+            st.markdown("#### 🧠 Live BiGRU Sentence Predictions:")
+            tag_df = pd.DataFrame(res_live["tags"], columns=["Sentence", "Predicted Tag", "Confidence"])
+            st.dataframe(tag_df, use_container_width=True, hide_index=True)
+
+    st.markdown("---")
+    st.subheader("🔗 Live Inbox Sync Connector (IMAP / Gmail / Outlook)")
+    connector = InboxSyncConnector()
+    if connector.is_configured():
+        st.success(f"Connected to IMAP server: `{connector.host}` (`{connector.user}`)")
+        if st.button("🔄 Sync Unread Emails Now"):
+            sync_res = connector.sync_imap_unread()
+            st.cache_resource.clear()
+            st.info(sync_res["message"])
+    else:
+        st.info("No live IMAP password configured in `.env`. Use **Simulate Live Inbox Sync** below to watch an incoming email get pulled and analyzed automatically.")
+        if st.button("📩 Simulate Live Inbox Sync"):
+            with st.spinner("Pulling incoming mail and running AI pipeline..."):
+                sim_res = connector.simulate_demo_sync()
+                st.cache_resource.clear()
+            st.success(sim_res["message"])
+
+# --- TAB 6: Email Conversations + Human-in-the-Loop "Teach the AI" ---
+with tabs[5]:
     st.subheader("Browse Official Email Conversations")
-    st.markdown("View complete email chains in chronological order, along with any attached files.")
+    st.markdown("View complete email chains in chronological order, and help **teach the AI** by verifying or correcting sentence tags.")
 
     cur.execute("SELECT thread_id, subject, topic, predicted_status FROM threads ORDER BY subject ASC")
     conv_threads = cur.fetchall()
@@ -513,8 +589,22 @@ with tabs[4]:
             if em["attachments"]:
                 st.markdown(f"📎 **Attachments:** `{em['attachments']}`")
 
-# --- TAB 6: System Overview ---
-with tabs[5]:
+            # Human-in-the-Loop Feedback inside conversation
+            cur.execute("SELECT sentence_id, text, tag FROM sentences WHERE email_id = ? ORDER BY sentence_idx ASC", (em["email_id"],))
+            em_sents = cur.fetchall()
+            if em_sents:
+                with st.popover("✏️ Teach the AI (Verify / Fix Sentence Tags)"):
+                    sent_map = {s["sentence_id"]: f"[{s['tag']}] {s['text'][:70]}..." for s in em_sents}
+                    sel_sid = st.selectbox("Pick a sentence:", options=list(sent_map.keys()), format_func=lambda x: sent_map[x], key=f"sel_{em['email_id']}")
+                    cur_tag = next(s["tag"] for s in em_sents if s["sentence_id"] == sel_sid)
+                    new_tag = st.selectbox("Correct Label:", options=SENTENCE_CLASSES, index=SENTENCE_CLASSES.index(cur_tag) if cur_tag in SENTENCE_CLASSES else 0, key=f"tag_{em['email_id']}")
+                    if st.button("Save Correction", key=f"btn_{em['email_id']}"):
+                        fb = save_sentence_correction(sel_sid, new_tag)
+                        if fb["success"]:
+                            st.success(f"Saved! Updated `{fb['old_label']}` → `{fb['new_label']}` in database & training dataset.")
+
+# --- TAB 7: System Overview ---
+with tabs[6]:
     st.subheader("System Overview & Health")
     st.markdown("A quick summary of the emails indexed and how accurately the assistant extracts decisions.")
 

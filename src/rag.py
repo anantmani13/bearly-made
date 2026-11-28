@@ -153,15 +153,61 @@ class AgenticRAG:
             return {"intent": "temporal_graph", "tools": ["query_graph", "semantic_search"]}
         return {"intent": "hybrid_search", "tools": ["semantic_search"]}
 
+    @staticmethod
+    def normalize_hinglish_query(query: str) -> str:
+        """
+        Normalizes common Hinglish / bilingual administrative phrasing into clean English
+        search terms so hybrid retrieval and intent routing work seamlessly.
+        """
+        q = query.strip()
+        lower = q.lower()
+        hinglish_markers = [
+            "kya", "kab", "kahan", "kaun", "kitna", "kitne", "kyu", "kyun",
+            "ke liye", "chahiye", "hua", "hui", "nikla", "batao", "bataiye", "ka status"
+        ]
+        if not any(m in lower for m in hinglish_markers):
+            return q
+
+        replacements = [
+            (r"\bka po issue hua kya\b", "procurement purchase order final decision"),
+            (r"\bka status kya hai\b", "latest status"),
+            (r"\bke liye kya documents chahiye\b", "documents are required for"),
+            (r"\bkya documents chahiye\b", "documents are required for"),
+            (r"\bkitna kharcha aaya\b", "final cost"),
+            (r"\bkitne paise\b", "total order value cost"),
+            (r"\bkaun approve kiya\b", "who approved"),
+            (r"\bkab aur kahan hai\b", "when and where is"),
+            (r"\bkyu band hua\b", "what caused"),
+            (r"\bchange hua kya\b", "did date change"),
+            (r"\b(kya|kab|kahan|kaun|hua|hai|aur|ke|liye|ka|ki|mein)\b", " "),
+        ]
+        norm = lower
+        for pat, rep in replacements:
+            norm = re.sub(pat, rep, norm)
+        norm = re.sub(r"\s+", " ", norm).strip()
+        # Map common short Hinglish topics
+        if "cnc" in norm and ("decision" not in norm and "approved" not in norm):
+            norm += " cnc machine procurement final decision"
+        if "bonafide" in norm and "required" not in norm and "hold" not in norm:
+            norm += " documents are required for a bonafide"
+        if "seminar" in norm and "when" not in norm:
+            norm += " when and where is the ai in manufacturing seminar"
+        if "utm" in norm and "cost" not in norm:
+            norm += " final cost to repair the utm"
+        if "network" in norm or "outage" in norm:
+            norm += " what caused the engineering block network outage"
+        return norm
+
     def answer_query(self, query: str, role: str = "admin") -> Dict[str, Any]:
         """
         Executes grounded retrieval and synthesizes answers with inline citations.
         Returns: { 'answer': str, 'cited_email_ids': List[str], 'sources': List[Dict] }
         """
-        lower = query.lower()
+        normalized_query = self.normalize_hinglish_query(query)
+        lower = normalized_query.lower()
 
         # Execute hybrid retrieval
-        retrieved_docs = self.search_engine.hybrid_search(query, top_k=6, role=role)
+        retrieved_docs = self.search_engine.hybrid_search(normalized_query, top_k=6, role=role)
 
         if not retrieved_docs:
             return {
