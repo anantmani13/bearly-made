@@ -5,3 +5,5 @@ __pycache__/
 data/.vault.key
 credentials.json
 token*.json
+frontend/node_modules/
+frontend/dist/
