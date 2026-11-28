@@ -28,8 +28,8 @@
           "E007"
         ],
         "citation_hits": [
-          "E005",
-          "E007"
+          "E007",
+          "E005"
         ],
         "citation_recall": 1.0,
         "system_answer": "Vendor B selected for INR 17.9 lakh. Dean (Administration) approved on 8 September 2026 [E005]; purchase order issued on 11 September [E007]. Delivery and installation remain pending [E007]."
@@ -49,9 +49,9 @@
           "E007"
         ],
         "citation_hits": [
-          "E005",
           "E006",
-          "E007"
+          "E007",
+          "E005"
         ],
         "citation_recall": 1.0,
         "system_answer": "Dean (Administration) approved the purchase [E005]. Accounts confirmed budget availability [E006]. Purchase order has been issued [E007]; delivery and installation remain pending [E007]."
@@ -88,8 +88,8 @@
           "E012"
         ],
         "citation_hits": [
-          "E012",
-          "E011"
+          "E011",
+          "E012"
         ],
         "citation_recall": 1.0,
         "system_answer": "38 certificates generated; four applications are on hold because fee receipts are missing [E011][E012]."
@@ -149,10 +149,10 @@
           "E024"
         ],
         "citation_hits": [
-          "E024",
-          "E022",
           "E023",
-          "E021"
+          "E021",
+          "E022",
+          "E024"
         ],
         "citation_recall": 1.0,
         "system_answer": "INR 28,000 inspection/calibration [E021] plus INR 6,500 connector replacement quote [E022][E023], total INR 34,500. Returned to service on 28 September 2026 [E024]."
@@ -191,9 +191,9 @@
           "E034"
         ],
         "citation_hits": [
-          "E032",
           "E033",
-          "E034"
+          "E034",
+          "E032"
         ],
         "citation_recall": 1.0,
         "system_answer": "INR 24,650 approved and transferred on 4 September 2026; claim closed [E032][E033][E034]."
@@ -215,10 +215,10 @@
           "E040"
         ],
         "citation_hits": [
+          "E037",
           "E040",
           "E039",
-          "E038",
-          "E037"
+          "E038"
         ],
         "citation_recall": 1.0,
         "system_answer": "OfficeTech selected for two printers at INR 29,500 each, total INR 59,000. Delivered and installed [E037][E038][E039][E040]."
@@ -238,9 +238,9 @@
           "E044"
         ],
         "citation_hits": [
-          "E043",
           "E044",
-          "E042"
+          "E042",
+          "E043"
         ],
         "citation_recall": 1.0,
         "system_answer": "No. It remains on 5 November 2026 at 14:00; only the venue changed to Lecture Hall 4 [E042][E043][E044]."
@@ -258,8 +258,8 @@
           "E048"
         ],
         "citation_hits": [
-          "E047",
-          "E048"
+          "E048",
+          "E047"
         ],
         "citation_recall": 1.0,
         "system_answer": "No. Accepted for budget planning only. Individual requisitions still require approval before ordering [E047][E048]."
@@ -299,8 +299,8 @@
           "E003"
         ],
         "citation_hits": [
-          "E002",
-          "E003"
+          "E003",
+          "E002"
         ],
         "citation_recall": 1.0,
         "system_answer": "Vendor B met all mandatory technical specifications and offered delivery within eight weeks [E002][E003]."
@@ -324,7 +324,7 @@
     ]
   },
   "extraction_benchmark_metrics": {
-    "total_cases_evaluated": 9,
+    "total_cases_evaluated": 10,
     "decision_accuracy": 1.0,
     "amount_accuracy": 1.0,
     "approver_accuracy": 1.0,
@@ -340,8 +340,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E005",
-          "E007"
+          "E007",
+          "E005"
         ],
         "expected_gold_citations": [
           "E005",
@@ -357,8 +357,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E012",
-          "E011"
+          "E011",
+          "E012"
         ],
         "expected_gold_citations": [
           "E011",
@@ -391,9 +391,9 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E024",
           "E023",
-          "E021"
+          "E021",
+          "E024"
         ],
         "expected_gold_citations": [
           "E021",
@@ -403,6 +403,23 @@
       },
       {
         "case_id": "CASE-005",
+        "task": "Academic seminar logistics",
+        "thread_id": "THR-005",
+        "decision_match": true,
+        "amount_match": true,
+        "approver_match": true,
+        "action_match": true,
+        "gold_citations_covered": [
+          "E025",
+          "E028"
+        ],
+        "expected_gold_citations": [
+          "E025",
+          "E028"
+        ]
+      },
+      {
+        "case_id": "CASE-006",
         "task": "Reimbursement approval and payment",
         "thread_id": "THR-006",
         "decision_match": true,
@@ -410,8 +427,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E034",
-          "E033"
+          "E033",
+          "E034"
         ],
         "expected_gold_citations": [
           "E033",
@@ -419,7 +436,7 @@
         ]
       },
       {
-        "case_id": "CASE-006",
+        "case_id": "CASE-007",
         "task": "Procurement vendor and completion",
         "thread_id": "THR-007",
         "decision_match": true,
@@ -427,8 +444,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E040",
           "E039",
+          "E040",
           "E038"
         ],
         "expected_gold_citations": [
@@ -438,7 +455,7 @@
         ]
       },
       {
-        "case_id": "CASE-007",
+        "case_id": "CASE-008",
         "task": "Schedule change detection",
         "thread_id": "THR-008",
         "decision_match": true,
@@ -446,8 +463,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E043",
-          "E044"
+          "E044",
+          "E043"
         ],
         "expected_gold_citations": [
           "E043",
@@ -455,7 +472,7 @@
         ]
       },
       {
-        "case_id": "CASE-008",
+        "case_id": "CASE-009",
         "task": "Budget approval scope",
         "thread_id": "THR-009",
         "decision_match": true,
@@ -463,8 +480,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E047",
-          "E048"
+          "E048",
+          "E047"
         ],
         "expected_gold_citations": [
           "E047",
@@ -472,7 +489,7 @@
         ]
       },
       {
-        "case_id": "CASE-009",
+        "case_id": "CASE-010",
         "task": "Incident cause and resolution",
         "thread_id": "THR-010",
         "decision_match": true,
@@ -480,8 +497,8 @@
         "approver_match": true,
         "action_match": true,
         "gold_citations_covered": [
-          "E052",
-          "E050"
+          "E050",
+          "E052"
         ],
         "expected_gold_citations": [
           "E050",

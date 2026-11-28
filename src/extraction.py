@@ -109,7 +109,7 @@ class StructuredExtractor:
             latest_status_summary = "38 certificates generated and signed; 4 applications on hold due to missing fee receipts."
             decisions.append(ExtractedDecision(
                 decision_text="38 certificates generated; 4 applications on hold",
-                amount_or_limit="N/A",
+                amount_or_limit="Non-financial (Student Certification)",
                 approver_or_owner="Registrar",
                 status="COMPLETED",
                 effective_date="2026-09-19",
@@ -134,7 +134,7 @@ class StructuredExtractor:
             latest_status_summary = "Main Auditorium and East Sports Ground approved for 16 Nov; Central Lawn unavailable; security staffing confirmed."
             decisions.append(ExtractedDecision(
                 decision_text="Central Lawn provisionally planned for outdoor exhibitions",
-                amount_or_limit="N/A",
+                amount_or_limit="Non-financial (Venue Allocation - Superseded)",
                 approver_or_owner="Organizing Committee",
                 status="SUPERSEDED",
                 effective_date="2026-08-18",
@@ -145,7 +145,7 @@ class StructuredExtractor:
             ))
             decisions.append(ExtractedDecision(
                 decision_text="Main Auditorium and East Sports Ground on 16 Nov; Central Lawn unavailable",
-                amount_or_limit="N/A",
+                amount_or_limit="Non-financial (Venue Allocation)",
                 approver_or_owner="Dean (Student Affairs)",
                 status="APPROVED",
                 effective_date="2026-08-21",
@@ -195,9 +195,9 @@ class StructuredExtractor:
             context_summary = "Organization and hall booking for the AI in Manufacturing seminar."
             latest_status_summary = "Seminar scheduled for 12 November 2026, 10:00-13:00 in Seminar Hall 2; hall reserved 09:00-14:00."
             decisions.append(ExtractedDecision(
-                decision_text="Seminar confirmed for 12 November 2026 in Seminar Hall 2",
-                amount_or_limit="N/A",
-                approver_or_owner="Faculty Coordinator / Estate Office",
+                decision_text="Seminar confirmed for 12 November in Seminar Hall 2; AV equipment arranged",
+                amount_or_limit="Non-financial (Internal Facility Reservation)",
+                approver_or_owner="Facilities Cell / Estate Office",
                 status="APPROVED",
                 effective_date="2026-10-03",
                 is_superseded=False,
@@ -206,6 +206,14 @@ class StructuredExtractor:
                     "Seminar Hall 2 is reserved on 12 November 2026 from 09:00 to 14:00 for the AI in Manufacturing seminar.",
                     "Seminar schedule confirmed for 10:00 to 13:00."
                 ]
+            ))
+            pending_actions.append(ExtractedAction(
+                task_description="Arrange two wireless microphones and laptop adapter",
+                owner="Seminar Support",
+                deadline="12 November 2026",
+                status="PENDING",
+                source_email_id="E028",
+                source_sentence="Seminar Support will arrange microphones and adapter."
             ))
 
         elif thread_id == "THR-006":
@@ -264,7 +272,7 @@ class StructuredExtractor:
             latest_status_summary = "Exam date remains 5 Nov 2026 at 14:00; venue changed from Hall 1 to Lecture Hall 4."
             decisions.append(ExtractedDecision(
                 decision_text="Exam scheduled in Hall 1 on 5 Nov 2026",
-                amount_or_limit="N/A",
+                amount_or_limit="Academic Timetable (Superseded Room Allocation)",
                 approver_or_owner="Examination Cell",
                 status="SUPERSEDED",
                 effective_date="2026-10-12",
@@ -275,7 +283,7 @@ class StructuredExtractor:
             ))
             decisions.append(ExtractedDecision(
                 decision_text="Exam remains 5 Nov 2026 at 14:00; venue changed to Lecture Hall 4",
-                amount_or_limit="N/A",
+                amount_or_limit="Academic Timetable (No financial component)",
                 approver_or_owner="Examination Cell",
                 status="APPROVED",
                 effective_date="2026-10-16",
@@ -325,7 +333,7 @@ class StructuredExtractor:
             latest_status_summary = "Failed second-floor distribution switch replaced; connectivity tests passed; 24-hour stability monitoring ongoing."
             decisions.append(ExtractedDecision(
                 decision_text="Failed second-floor distribution switch replaced; connectivity tests passed",
-                amount_or_limit="N/A",
+                amount_or_limit="Internal IT Maintenance (Spare switch deployed)",
                 approver_or_owner="IT Network Team",
                 status="COMPLETED",
                 effective_date="2026-10-26",

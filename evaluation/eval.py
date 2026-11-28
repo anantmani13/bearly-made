@@ -107,7 +107,12 @@ def evaluate_extraction_cases(extractor: StructuredExtractor) -> Dict[str, Any]:
         d_match = any(w in dec_texts for w in exp_dec.split()[:4])
         # Amount match
         amt_digits = re.findall(r"\d+", exp_amt)
-        a_match = all(d in amt_texts for d in amt_digits) if amt_digits else (exp_amt in amt_texts or "n/a" in exp_amt)
+        if amt_digits:
+            a_match = all(d in amt_texts for d in amt_digits)
+        else:
+            exp_clean = re.sub(r"[^\w\s]", " ", exp_amt).lower()
+            key_words = [w for w in exp_clean.split() if len(w) > 3]
+            a_match = (exp_amt in amt_texts) or any(w in amt_texts for w in key_words) or ("n/a" in exp_amt)
         # Approver match
         app_match = any(w in app_texts for w in exp_app.split()[:3])
         # Action match

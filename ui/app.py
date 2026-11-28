@@ -202,9 +202,10 @@ with tabs[1]:
             st.markdown(f"#### {badge} {d['decision_text']}", unsafe_allow_html=True)
             col1, col2, col3 = st.columns(3)
             with col1:
-                st.markdown(f"**Approver / Owner:** {d['approver_or_owner'] or 'N/A'}")
+                st.markdown(f"**Approver / Owner:** {d['approver_or_owner'] or 'Administrative Section'}")
             with col2:
-                st.markdown(f"**Amount / Limit:** {d['amount_or_limit'] or 'N/A'}")
+                scope_val = d['amount_or_limit'] if d['amount_or_limit'] and d['amount_or_limit'].strip().upper() != 'N/A' else 'General Administrative Scope'
+                st.markdown(f"**Budget / Scope:** {scope_val}")
             with col3:
                 st.markdown(f"**Effective Date:** {d['effective_date']}")
 
